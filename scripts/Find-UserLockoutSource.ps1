@@ -62,9 +62,8 @@ function Get-ShortUser {
 
 $shortUser = Get-ShortUser -Id $Identity
 
-$scriptDir = Split-Path -Path $MyInvocation.MyCommand.Path -Parent
-$repoRoot  = Split-Path -Path (Split-Path -Path $scriptDir -Parent) -Parent
-$logsRoot  = Join-Path -Path $repoRoot -ChildPath 'out\HelpdeskLogs'
+. (Join-Path $PSScriptRoot 'Common.ps1')
+$logsRoot = Get-HelpdeskLogDirectory
 if (-not (Test-Path $logsRoot)) { New-Item -Path $logsRoot -ItemType Directory -Force | Out-Null }
 
 $hostname  = $env:COMPUTERNAME

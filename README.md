@@ -9,7 +9,7 @@
 This Standard Operating Procedure (SOP) governs the use of the **PowerShell Helpdesk Toolkit**, an interactive utility designed for desktop support engineers, enterprise analysts, and system administrators. It standardizes diagnostics and remediation paths for user accounts, network stacks, local client caches, and VPN/Citrix connectivity.
 
 To ensure compliance with corporate IT auditing and security standards (including ISO 27001, SOC 2, and law firm governance):
-* **Audit Logging**: Every diagnostic run and remediation action is written to a centralized, local audit log at `out\HelpdeskLogs\audit.log`.
+* **Audit Logging**: The menu records the start and outcome of each numbered selection in a local audit log at `out\HelpdeskLogs\audit.log`.
 * **Windows Event Logging**: Script execution logs are duplicated in the **Windows Event Log** under `Application` (Source: `PowerShellHelpdeskToolkit`) when executed from an administrative PowerShell session.
 * **Scope-Safe Execution**: State modifications (e.g. registry deletions, service resets) are wrapped in try/catch blocks with safety checks.
 
@@ -116,13 +116,14 @@ Select an option:
 The toolkit separates operations into two primary types: **Diagnostic Checks** and **Remediation Actions**.
 
 ### Diagnostic Checks
-* **Citrix Gateway & M365 Endpoints (Option 37)**: Performs DNS lookup, route trace, and TCP port 443 reachability checks targeting Citrix gateways and core Microsoft 365 services (e.g. `login.microsoftonline.com`, `outlook.office365.com`). Isolates local DNS failures from remote gateway drops.
+* **Citrix Gateway & M365 Endpoints (Option 37)**: Performs DNS lookup and TCP port 443 reachability checks targeting Citrix gateways and core Microsoft 365 services (e.g. `login.microsoftonline.com`, `outlook.office365.com`). Isolates local DNS failures from remote gateway drops.
 * **VPN & DNS Diagnostics (Options 10, 35)**: Identifies if a remote worker's connection drop is caused by split-tunnel routing issues or internal corporate DNS misconfigurations.
 * **Identity Sign-In Health (Options 18, 21)**: Triages user lockout reasons, AD group policies, and credentials loops.
 
 ### Remediation Actions (Audited)
 * **Printer Subsystem Reset (Option 1)**: Stops the Windows print spooler service, clears the local spool directory, and restarts the service.
-* **Microsoft Teams / Browser Cache Reset (Options 2, 7)**: Safely closes target processes, backs up profile data, and removes cached files to fix token corruption.
+* **Teams cache reset (Option 2)** closes Teams in the current session and clears the current user’s classic and new Teams caches when present. Use `-WhatIf` to preview the affected directories. On restart, Teams rebuilds its cache.
+* **Browser profile reset (Option 7)** supports cache cleanup, profile reset, and optional backup.
 * **Outlook OST/Profile Repair (Options 3, 12)**: Exports registry backups, runs scanpst, or renames corruption-prone OST files to trigger clean builds.
 * **AD Management (Options 19, 20)**: Unlocks user accounts and resets domain passwords directly from the analyst's workstation using secure credential inputs.
 
@@ -147,6 +148,8 @@ The toolkit separates operations into two primary types: **Diagnostic Checks** a
 
 ---
 
+Older builds wrote some diagnostic reports under `..\out\HelpdeskLogs` relative to the repository root. Existing reports remain there. New reports and the menu viewers use the repository’s `out\HelpdeskLogs` directory.
+
 ## 9. Known Limitations
 
 * **PowerShell Version**: Requires PowerShell 5.1 or later. PowerShell 4.0 and earlier are not supported.
@@ -158,16 +161,20 @@ The toolkit separates operations into two primary types: **Diagnostic Checks** a
 
 ## 10. Compliance and Auditing Summary
 
-All actions executed through this toolkit append a record to `out\HelpdeskLogs\audit.log` containing:
+Numbered menu actions append start and outcome records to `out\HelpdeskLogs\audit.log` containing:
 1. **Timestamp** (ISO-8601 standard format).
 2. **Operator Identity** (Windows username of the executing analyst).
 3. **Target Action** (The script name and internal operation performed).
 4. **Machine Info** (The hostname of the system running the action).
 5. **Execution Outcome** (SUCCESS/WARNING/ERROR details with caught exceptions).
 
-This fulfills strict law-firm security constraints by providing complete forensic traceability for helpdesk operators executing administrative tasks.
+A normal return means the menu handler finished. Individual probe results, skipped steps, and cancellations inside a child script appear in its report or console output. A terminating error produces an ERROR entry and returns the operator to the menu. Audit write failures produce console warnings. Standalone scripts write central entries only when they call the audit helper.
 
 ---
+
+## Validation
+
+Run `Invoke-Pester ./tests` from the repository root with Pester 5 or later. On PowerShell 7, the syntax compatibility test also uses PSScriptAnalyzer. The regression tests use temporary directories and simulated Windows commands.
 
 ## 11. Support & Escalation
 

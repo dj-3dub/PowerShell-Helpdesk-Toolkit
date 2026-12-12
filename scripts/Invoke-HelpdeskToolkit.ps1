@@ -24,20 +24,15 @@ $ErrorActionPreference = 'Stop'
 $scriptDir = Split-Path -Path $MyInvocation.MyCommand.Path -Parent
 . (Join-Path $scriptDir 'Common.ps1')
 
-function Get-LogsDir {
-    $logsDir = Join-Path $global:RepoRoot 'out\HelpdeskLogs'
-    try { return (Resolve-Path $logsDir).Path } catch { return $logsDir }
-}
-
 function Invoke-ResetPrinter {
     $script = Join-Path $scriptDir 'Reset-PrinterSubsystem.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
     & $script -Verbose
 }
 
 function Invoke-ResetTeams {
     $script = Join-Path $scriptDir 'Reset-TeamsCache.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $restart = Read-Host "Restart Teams after clearing cache? (Y/N)"
     if ($restart -match '^[Yy]') {
@@ -49,31 +44,30 @@ function Invoke-ResetTeams {
 
 function Invoke-ResetOutlook {
     $script = Join-Path $scriptDir 'Reset-OutlookProfile.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $confirm = Read-Host "This will reset the Outlook profile for the current user. Continue? (Y/N)"
     if ($confirm -notmatch '^[Yy]') {
-        Write-Host "Cancelled." -ForegroundColor Yellow
-        return
+        throw [OperationCanceledException]::new("Cancelled by operator.")
     }
     & $script -Verbose
 }
 
 function Invoke-RepairNetwork {
     $script = Join-Path $scriptDir 'Repair-NetworkStack.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
     & $script -Verbose
 }
 
 function Invoke-RepairWindowsUpdate {
     $script = Join-Path $scriptDir 'Repair-WindowsUpdate.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
     & $script -Verbose
 }
 
 function Invoke-CollectHelpdeskLogs {
     $script = Join-Path $scriptDir 'Collect-HelpdeskLogs.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Enter Ticket ID (optional, press Enter to skip)"
     $hoursInput = Read-Host "How many hours of event logs to collect? (default 24)"
@@ -89,7 +83,7 @@ function Invoke-CollectHelpdeskLogs {
 
 function Invoke-ResetBrowser {
     $script = Join-Path $scriptDir 'Reset-BrowserProfile.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $browser = Read-Host "Browser to reset? (Chrome/Edge/All, default All)"
     if ([string]::IsNullOrWhiteSpace($browser)) { $browser = 'All' }
@@ -119,7 +113,7 @@ function Invoke-ResetBrowser {
 
 function Invoke-MailboxCapacityCheck {
     $script = Join-Path $scriptDir 'Test-MailboxCapacityAndRetention.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     Write-Host "NOTE: You must be connected to Exchange (Exchange Online or EMS) before running this option." -ForegroundColor Yellow
     $scope = Read-Host "Check Single mailbox (S) or All mailboxes (A)? (default S)"
@@ -143,8 +137,7 @@ function Invoke-MailboxCapacityCheck {
     } else {
         $id = Read-Host "Enter mailbox identity (UPN/alias)"
         if ([string]::IsNullOrWhiteSpace($id)) {
-            Write-Host "No identity entered. Cancelling mailbox check." -ForegroundColor Yellow
-            return
+            throw [OperationCanceledException]::new("No mailbox identity supplied.")
         }
         $params.Identity = $id
     }
@@ -156,7 +149,7 @@ function Invoke-MailboxCapacityCheck {
 
 function Invoke-OneDriveRepair {
     $script = Join-Path $scriptDir 'Repair-OneDriveSync.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $modeInput = Read-Host "Repair mode: Soft (stop/start) or Reset (/reset)? (S/R, default R)"
     $mode = 'Reset'
@@ -182,7 +175,7 @@ function Invoke-OneDriveRepair {
 
 function Invoke-VpnDiagnostics {
     $script = Join-Path $scriptDir 'Test-VpnDiagnostics.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $vpnName = Read-Host "VPN connection name to focus on (optional, press Enter to skip)"
     $internal = Read-Host "Internal/VPN-only hostname or IP to test (optional, press Enter to skip)"
@@ -207,7 +200,7 @@ function Invoke-VpnDiagnostics {
 
 function Invoke-BitLockerHealth {
     $script = Join-Path $scriptDir 'Test-BitLockerHealth.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $exportAns = Read-Host "Export BitLocker report to CSV? (Y/N, default Y)"
     $exportSwitch = $true
@@ -226,7 +219,7 @@ function Invoke-BitLockerHealth {
 
 function Invoke-OutlookOstRepair {
     $script = Join-Path $scriptDir 'Repair-OutlookOst.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $identity = Read-Host "Filter OSTs by identity (email/UPN substring)? (optional, press Enter to process all)"
     $modeInput = Read-Host "Mode: Rebuild (R), Scan (S), or Both (B)? (default R)"
@@ -249,7 +242,7 @@ function Invoke-OutlookOstRepair {
 
 function Invoke-PreflightChecks {
     $script = Join-Path $scriptDir 'Test-EndpointPreflight.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $hoursInput = Read-Host "How many hours of event logs to include? (default 4)"
     $hours = 4
@@ -269,7 +262,7 @@ function Invoke-PreflightChecks {
 
 function Invoke-NetworkPerformance {
     $script = Join-Path $scriptDir 'Test-NetworkPerformance.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Ticket ID (optional)"
     $remedAns = Read-Host "Run safe remediation (DNS flush) if suggested? (Y/N, default N)"
@@ -288,7 +281,7 @@ function Invoke-ViewLogsByPrefix {
         [Parameter(Mandatory)][string]$Title
     )
 
-    $logsDir = Get-LogsDir
+    $logsDir = Get-HelpdeskLogDirectory
     if (-not (Test-Path $logsDir)) {
         Write-Host "Log directory not found: $logsDir" -ForegroundColor Yellow
         return
@@ -346,7 +339,7 @@ function Invoke-ViewNetworkPerformanceLogs {
 
 function Invoke-ProxyDiagnostics {
     $script = Join-Path $scriptDir 'Test-ProxyConfiguration.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Ticket ID (optional)"
     $remedAns = Read-Host "Run safe remediation (WinHTTP reset + flush DNS) if suggested? (Y/N, default N)"
@@ -364,7 +357,7 @@ function Invoke-ViewProxyLogs {
 
 function Invoke-IdentitySignInHealth {
     $script = Join-Path $scriptDir 'Test-UserSignInHealth.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $user = Read-Host "Enter username or UPN (default current user)"
     if ([string]::IsNullOrWhiteSpace($user)) { $user = $env:USERNAME }
@@ -379,10 +372,10 @@ function Invoke-IdentitySignInHealth {
 
 function Invoke-UnlockAdAccount {
     $script = Join-Path $scriptDir 'Unlock-UserAccount.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $user = Read-Host "Enter AD username/UPN to unlock"
-    if ([string]::IsNullOrWhiteSpace($user)) { Write-Host "Cancelled." -ForegroundColor Yellow; return }
+    if ([string]::IsNullOrWhiteSpace($user)) { throw [OperationCanceledException]::new("Cancelled by operator.") }
 
     $ticket = Read-Host "Ticket ID (optional)"
 
@@ -394,10 +387,10 @@ function Invoke-UnlockAdAccount {
 
 function Invoke-ForceAdPasswordReset {
     $script = Join-Path $scriptDir 'Force-PasswordReset.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $user = Read-Host "Enter AD username/UPN to reset password"
-    if ([string]::IsNullOrWhiteSpace($user)) { Write-Host "Cancelled." -ForegroundColor Yellow; return }
+    if ([string]::IsNullOrWhiteSpace($user)) { throw [OperationCanceledException]::new("Cancelled by operator.") }
 
     $ticket = Read-Host "Ticket ID (optional)"
 
@@ -409,10 +402,10 @@ function Invoke-ForceAdPasswordReset {
 
 function Invoke-FindLockoutSource {
     $script = Join-Path $scriptDir 'Find-UserLockoutSource.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $user = Read-Host "Enter username or UPN to investigate lockout"
-    if ([string]::IsNullOrWhiteSpace($user)) { Write-Host "Cancelled." -ForegroundColor Yellow; return }
+    if ([string]::IsNullOrWhiteSpace($user)) { throw [OperationCanceledException]::new("Cancelled by operator.") }
 
     $hoursInput = Read-Host "Look back how many hours? (default 24)"
     $hours = 24
@@ -430,7 +423,7 @@ function Invoke-FindLockoutSource {
 
 function Invoke-WiFiDiagnostics {
     $script = Join-Path $scriptDir 'Collect-WiFiDiagnostics.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Ticket ID (optional)"
     $wlanAns = Read-Host "Include Windows WLAN report (HTML)? (Y/N, default Y)"
@@ -451,7 +444,7 @@ function Invoke-WiFiDiagnostics {
 
 function Invoke-LogonGpoDiagnostics {
     $script = Join-Path $scriptDir 'Test-LogonGpoPerformance.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Ticket ID (optional)"
     $hoursInput = Read-Host "Look back how many hours? (default 24)"
@@ -482,7 +475,7 @@ function Invoke-ViewLogonGpoLogs {
 
 function Invoke-EndpointDelta {
     $script = Join-Path $scriptDir 'Get-EndpointDelta.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Ticket ID (optional)"
     $hoursInput = Read-Host "Look back how many hours? (default 24)"
@@ -506,7 +499,7 @@ function Invoke-ViewEndpointDeltaLogs {
 
 function Invoke-StartupDelta {
     $script = Join-Path $scriptDir 'Get-StartupDelta.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Ticket ID (optional)"
     $hoursInput = Read-Host "Look back how many hours? (default 24)"
@@ -531,7 +524,7 @@ function Invoke-ViewStartupDeltaLogs {
 
 function Invoke-FileShareDiagnostics {
     $script = Join-Path $scriptDir 'Test-FileShareAndMappedDrives.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Ticket ID (optional)"
     $servers = Read-Host "File server(s) to test (comma-separated, optional)"
@@ -563,7 +556,7 @@ function Invoke-ViewFileShareDiagLogs {
 
 function Invoke-PrintDiagnostics {
     $script = Join-Path $scriptDir 'Test-PrintDiagnostics.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket  = Read-Host "Ticket ID (optional)"
     $printer = Read-Host "Filter by printer name (optional substring)"
@@ -590,7 +583,7 @@ function Invoke-ViewPrintDiagLogs {
 
 function Invoke-OutlookAuthDiagnostics {
     $script = Join-Path $scriptDir 'Test-OutlookAuthPrompts.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Ticket ID (optional)"
     $tenant = Read-Host "Tenant hint (optional, e.g. contoso.com)"
@@ -610,7 +603,7 @@ function Invoke-ViewOutlookAuthLogs {
 
 function Invoke-InternalDnsDiagnostics {
     $script = Join-Path $scriptDir 'Test-InternalDnsResolution.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Ticket ID (optional)"
     $names  = Read-Host "Internal names to test (comma-separated, e.g. fileserver01,intranet.contoso.com)"
@@ -639,7 +632,7 @@ function Invoke-ViewInternalDnsLogs {
 
 function Invoke-CitrixM365Diagnostics {
     $script = Join-Path $scriptDir 'Test-CitrixGatewayAndM365Endpoints.ps1'
-    if (-not (Test-Path $script)) { Write-Warning "Missing: $script"; return }
+    if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $gateway = Read-Host "Enter Citrix Gateway/VPN host to test (optional)"
     $ticket  = Read-Host "Enter Ticket ID (optional)"
@@ -648,9 +641,7 @@ function Invoke-CitrixM365Diagnostics {
     if (-not [string]::IsNullOrWhiteSpace($gateway)) { $params.CitrixGateway = $gateway }
     if (-not [string]::IsNullOrWhiteSpace($ticket)) { $params.TicketId = $ticket }
 
-    Write-AuditLog -Severity INFO -Action "Launcher-CitrixM365Diagnostics" -Message "Starting Test-CitrixGatewayAndM365Endpoints.ps1"
     & $script @params
-    Write-AuditLog -Severity INFO -Action "Launcher-CitrixM365Diagnostics" -Message "Completed Test-CitrixGatewayAndM365Endpoints.ps1"
 }
 
 
@@ -701,53 +692,68 @@ function Show-Menu {
     Write-Host ""
 }
 
+$menuActions = @{
+    '1' = 'Invoke-ResetPrinter'
+    '2' = 'Invoke-ResetTeams'
+    '3' = 'Invoke-ResetOutlook'
+    '4' = 'Invoke-RepairNetwork'
+    '5' = 'Invoke-RepairWindowsUpdate'
+    '6' = 'Invoke-CollectHelpdeskLogs'
+    '7' = 'Invoke-ResetBrowser'
+    '8' = 'Invoke-MailboxCapacityCheck'
+    '9' = 'Invoke-OneDriveRepair'
+    '10' = 'Invoke-VpnDiagnostics'
+    '11' = 'Invoke-BitLockerHealth'
+    '12' = 'Invoke-OutlookOstRepair'
+    '13' = 'Invoke-PreflightChecks'
+    '14' = 'Invoke-NetworkPerformance'
+    '15' = 'Invoke-ViewNetworkPerformanceLogs'
+    '16' = 'Invoke-ProxyDiagnostics'
+    '17' = 'Invoke-ViewProxyLogs'
+    '18' = 'Invoke-IdentitySignInHealth'
+    '19' = 'Invoke-UnlockAdAccount'
+    '20' = 'Invoke-ForceAdPasswordReset'
+    '21' = 'Invoke-FindLockoutSource'
+    '22' = 'Invoke-WiFiDiagnostics'
+    '23' = 'Invoke-LogonGpoDiagnostics'
+    '24' = 'Invoke-ViewLogonGpoLogs'
+    '25' = 'Invoke-EndpointDelta'
+    '26' = 'Invoke-ViewEndpointDeltaLogs'
+    '27' = 'Invoke-StartupDelta'
+    '28' = 'Invoke-ViewStartupDeltaLogs'
+    '29' = 'Invoke-FileShareDiagnostics'
+    '30' = 'Invoke-ViewFileShareDiagLogs'
+    '31' = 'Invoke-PrintDiagnostics'
+    '32' = 'Invoke-ViewPrintDiagLogs'
+    '33' = 'Invoke-OutlookAuthDiagnostics'
+    '34' = 'Invoke-ViewOutlookAuthLogs'
+    '35' = 'Invoke-InternalDnsDiagnostics'
+    '36' = 'Invoke-ViewInternalDnsLogs'
+    '37' = 'Invoke-CitrixM365Diagnostics'
+}
+
 do {
     Show-Menu
     $choice = Read-Host "Select an option"
-
-    switch ($choice.ToUpper()) {
-        '1'  { Invoke-ResetPrinter               ; Pause }
-        '2'  { Invoke-ResetTeams                 ; Pause }
-        '3'  { Invoke-ResetOutlook               ; Pause }
-        '4'  { Invoke-RepairNetwork              ; Pause }
-        '5'  { Invoke-RepairWindowsUpdate        ; Pause }
-        '6'  { Invoke-CollectHelpdeskLogs        ; Pause }
-        '7'  { Invoke-ResetBrowser               ; Pause }
-        '8'  { Invoke-MailboxCapacityCheck       ; Pause }
-        '9'  { Invoke-OneDriveRepair             ; Pause }
-        '10' { Invoke-VpnDiagnostics             ; Pause }
-        '11' { Invoke-BitLockerHealth            ; Pause }
-        '12' { Invoke-OutlookOstRepair           ; Pause }
-        '13' { Invoke-PreflightChecks            ; Pause }
-        '14' { Invoke-NetworkPerformance         ; Pause }
-        '15' { Invoke-ViewNetworkPerformanceLogs ; Pause }
-        '16' { Invoke-ProxyDiagnostics           ; Pause }
-        '17' { Invoke-ViewProxyLogs              ; Pause }
-        '18' { Invoke-IdentitySignInHealth       ; Pause }
-        '19' { Invoke-UnlockAdAccount            ; Pause }
-        '20' { Invoke-ForceAdPasswordReset       ; Pause }
-        '21' { Invoke-FindLockoutSource          ; Pause }
-        '22' { Invoke-WiFiDiagnostics              ; Pause }
-        '23' { Invoke-LogonGpoDiagnostics          ; Pause }
-        '24' { Invoke-ViewLogonGpoLogs             ; Pause }
-        '25' { Invoke-EndpointDelta                  ; Pause }
-        '26' { Invoke-ViewEndpointDeltaLogs          ; Pause }
-        '27' { Invoke-StartupDelta                   ; Pause }
-        '28' { Invoke-ViewStartupDeltaLogs           ; Pause }
-        '29' { Invoke-FileShareDiagnostics        ; Pause }
-        '30' { Invoke-ViewFileShareDiagLogs       ; Pause }
-        '31' { Invoke-PrintDiagnostics           ; Pause }
-        '32' { Invoke-ViewPrintDiagLogs           ; Pause }
-        '33' { Invoke-OutlookAuthDiagnostics     ; Pause }
-        '34' { Invoke-ViewOutlookAuthLogs          ; Pause }
-        '35' { Invoke-InternalDnsDiagnostics       ; Pause }
-        '36' { Invoke-ViewInternalDnsLogs          ; Pause }
-        '37' { Invoke-CitrixM365Diagnostics        ; Pause }
-        'Q'  { Write-Host "Exiting Helpdesk Toolkit." -ForegroundColor Green }
-        default {
-            Write-Host "Invalid selection. Choose 1-37 or Q." -ForegroundColor Yellow
-            Pause
-        }
+    if ($choice -eq 'Q') {
+        Write-Host "Exiting Helpdesk Toolkit." -ForegroundColor Green
+        break
     }
 
-} while ($choice.ToUpper() -ne 'Q')
+    if ($menuActions.ContainsKey($choice)) {
+        $action = $menuActions[$choice]
+        Write-AuditLog -Severity INFO -Action $action -Message "Started menu option $choice."
+        try {
+            & $action
+            Write-AuditLog -Severity INFO -Action $action -Message "Menu option $choice returned normally."
+        } catch [OperationCanceledException] {
+            Write-AuditLog -Severity WARNING -Action $action -Message "Menu option $choice cancelled." -Details $_.Exception.Message
+        } catch {
+            Write-AuditLog -Severity ERROR -Action $action -Message "Menu option $choice failed." -Details $_.Exception.Message -ErrorAction Continue
+            Write-Warning $_.Exception.Message
+        }
+    } else {
+        Write-Host "Invalid selection. Choose 1-37 or Q." -ForegroundColor Yellow
+    }
+    Pause
+} while ($true)

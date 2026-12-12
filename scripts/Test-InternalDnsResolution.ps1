@@ -56,9 +56,8 @@ function TryRun([string]$Label,[scriptblock]$Block){
 }
 
 # Paths
-$scriptDir = Split-Path -Path $MyInvocation.MyCommand.Path -Parent
-$repoRoot  = Split-Path -Path (Split-Path -Path $scriptDir -Parent) -Parent
-$logsRoot  = Join-Path -Path $repoRoot -ChildPath 'out\HelpdeskLogs'
+. (Join-Path $PSScriptRoot 'Common.ps1')
+$logsRoot = Get-HelpdeskLogDirectory
 New-Dir $logsRoot
 
 $hostname  = $env:COMPUTERNAME

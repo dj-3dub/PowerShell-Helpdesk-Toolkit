@@ -68,22 +68,10 @@ function Save-Cmd([string]$Name, [string]$CommandLine) {
   Try-Run $Name { cmd /c $CommandLine 2>&1 | Out-File -FilePath $p -Encoding UTF8 }
   return $p
 }
-function Test-TcpPort([string]$Host, [int]$Port, [int]$TimeoutMs = 2000) {
-  try {
-    $client = New-Object System.Net.Sockets.TcpClient
-    $iar = $client.BeginConnect($Host, $Port, $null, $null)
-    $ok = $iar.AsyncWaitHandle.WaitOne($TimeoutMs, $false)
-    if (-not $ok) { $client.Close(); return $false }
-    $client.EndConnect($iar)
-    $client.Close()
-    return $true
-  } catch { return $false }
-}
 
 # Paths
-$scriptDir = Split-Path -Path $MyInvocation.MyCommand.Path -Parent
-$repoRoot  = Split-Path -Path (Split-Path -Path $scriptDir -Parent) -Parent
-$logsRoot  = Join-Path -Path $repoRoot -ChildPath 'out\HelpdeskLogs'
+. (Join-Path $PSScriptRoot 'Common.ps1')
+$logsRoot = Get-HelpdeskLogDirectory
 New-Dir $logsRoot
 
 $hostname  = $env:COMPUTERNAME
@@ -172,19 +160,19 @@ Try-Run "Collect test targets" {
 
   $ports = @(Get-PrinterPort -ErrorAction SilentlyContinue)
   foreach ($pp in $ports) {
-    if ($pp.PrinterHostAddress) { $targets += $pp.PrinterHostAddress }
+    if ($pp.PSObject.Properties['PrinterHostAddress'] -and $pp.PrinterHostAddress) { $targets += $pp.PrinterHostAddress }
   }
 
-  $targets = $targets | Where-Object { $_ } | Select-Object -Unique
+  $targets = @($targets | Where-Object { $_ } | Select-Object -Unique)
   if ($targets.Count -lt 1) {
     LogLine "No targets to test. (Use -TestTargets printsvr01,10.0.0.5)"
   } else {
     foreach ($t in $targets) {
       LogLine ("Target: {0}" -f $t)
-      LogLine ("  TCP 9100 (RAW): {0}" -f (Test-TcpPort -Host $t -Port 9100))
-      LogLine ("  TCP 515 (LPD):  {0}" -f (Test-TcpPort -Host $t -Port 515))
-      LogLine ("  TCP 631 (IPP):  {0}" -f (Test-TcpPort -Host $t -Port 631))
-      LogLine ("  TCP 445 (SMB):  {0}" -f (Test-TcpPort -Host $t -Port 445))
+      LogLine ("  TCP 9100 (RAW): {0}" -f (Test-TcpPort -ComputerName $t -Port 9100))
+      LogLine ("  TCP 515 (LPD):  {0}" -f (Test-TcpPort -ComputerName $t -Port 515))
+      LogLine ("  TCP 631 (IPP):  {0}" -f (Test-TcpPort -ComputerName $t -Port 631))
+      LogLine ("  TCP 445 (SMB):  {0}" -f (Test-TcpPort -ComputerName $t -Port 445))
     }
   }
 }

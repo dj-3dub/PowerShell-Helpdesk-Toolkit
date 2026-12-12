@@ -79,17 +79,12 @@ function Test-Port443 {
     if (Get-Command Test-NetConnection -ErrorAction SilentlyContinue) {
         try {
             $result = Test-NetConnection -ComputerName $Hostname -Port 443 -WarningAction SilentlyContinue -ErrorAction SilentlyContinue
-            if ($result.TcpTestSucceeded -ne $null) {
-                return [pscustomobject]@{
-                    Succeeded = $result.TcpTestSucceeded
-                    RTT = $result.PingReplyDetails.RoundtripTime
-                }
-            } else {
-                return [pscustomobject]@{
-                    Succeeded = ($result -eq $true)
-                    RTT = $null
-                }
+            $rtt = $null
+            if ($result.PSObject.Properties['PingReplyDetails'] -and $null -ne $result.PingReplyDetails) {
+                $timing = $result.PingReplyDetails.PSObject.Properties['RoundtripTime']
+                if ($timing) { $rtt = $timing.Value }
             }
+            return [pscustomobject]@{ Succeeded = $result.TcpTestSucceeded; RTT = $rtt }
         } catch {
             return [pscustomobject]@{ Succeeded = $false; RTT = $null }
         }

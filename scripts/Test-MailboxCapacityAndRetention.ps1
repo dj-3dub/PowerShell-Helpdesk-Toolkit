@@ -93,11 +93,11 @@ begin {
                 return Get-EXOMailbox -ResultSize Unlimited
             }
             elseif ($Id) {
-                $all = @()
+                $found = @()
                 foreach ($i in $Id) {
-                    $all += Get-EXOMailbox -Identity $i
+                    $found += Get-EXOMailbox -Identity $i
                 }
-                return $all
+                return $found
             }
         }
         else {
@@ -105,11 +105,11 @@ begin {
                 return Get-Mailbox -ResultSize Unlimited -RecipientTypeDetails UserMailbox
             }
             elseif ($Id) {
-                $all = @()
+                $found = @()
                 foreach ($i in $Id) {
-                    $all += Get-Mailbox -Identity $i
+                    $found += Get-Mailbox -Identity $i
                 }
-                return $all
+                return $found
             }
         }
     }
@@ -246,14 +246,16 @@ process {
     }
 
     foreach ($mbx in $mailboxes) {
-        Write-Verbose "Processing mailbox: $($mbx.UserPrincipalName ?? $mbx.PrimarySmtpAddress)"
+        $mailboxId = $mbx.UserPrincipalName
+        if ($null -eq $mailboxId) { $mailboxId = $mbx.PrimarySmtpAddress }
+        Write-Verbose "Processing mailbox: $mailboxId"
 
         $stats = $null
         try {
-            $stats = Get-MailboxStatsWrapper -Identity ($mbx.UserPrincipalName ?? $mbx.PrimarySmtpAddress)
+            $stats = Get-MailboxStatsWrapper -Identity $mailboxId
         }
         catch {
-            Write-Warning "Failed to get statistics for $($mbx.UserPrincipalName ?? $mbx.PrimarySmtpAddress): $_"
+            Write-Warning "Failed to get statistics for ${mailboxId}: $_"
         }
 
         # Size / quota calculations
