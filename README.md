@@ -71,7 +71,7 @@ The toolkit runs in a clean, interactive text-based CLI. A representation of the
  2)  Reset Microsoft Teams cache
  3)  Reset Outlook profile
  4)  Repair network stack (DNS/Winsock/IP)
- 5)  Repair Windows Update components
+ 5)  Diagnose Windows Update and optionally reset components
  6)  Collect helpdesk logs (ZIP)
  7)  Reset browser profiles (Chrome/Edge)
  8)  Check mailbox capacity and retention
@@ -99,11 +99,12 @@ The toolkit runs in a clean, interactive text-based CLI. A representation of the
 30)  View File Share Diagnostics Logs
 31)  Print diagnostics (spooler/queue/ports/drivers/events)
 32)  View Print Diagnostics Logs
-33)  Outlook auth prompts diagnostics (M365 sign-in loops)
+33)  Microsoft 365 sign-in prompts (Entra and Outlook diagnostics)
 34)  View Outlook Auth Prompt Logs
 35)  VPN connected but nothing resolves (Internal DNS diagnostics)
 36)  View Internal DNS Diagnostics Logs
 37)  Citrix Gateway & M365 Endpoint Diagnostics
+38)  Intune app install and Autopilot setup diagnostics
  Q)  Quit
 
 Select an option: 
@@ -119,6 +120,12 @@ The toolkit separates operations into two primary types: **Diagnostic Checks** a
 * **Citrix Gateway & M365 Endpoints (Option 37)**: Performs DNS lookup and TCP port 443 reachability checks targeting Citrix gateways and core Microsoft 365 services (e.g. `login.microsoftonline.com`, `outlook.office365.com`). Isolates local DNS failures from remote gateway drops.
 * **VPN & DNS Diagnostics (Options 10, 35)**: Identifies if a remote worker's connection drop is caused by split-tunnel routing issues or internal corporate DNS misconfigurations.
 * **Identity Sign-In Health (Options 18, 21)**: Triages user lockout reasons, AD group policies, and credentials loops.
+
+**Microsoft 365 sign-in prompts (option 33).** Run this check in the affected employee’s non-elevated Windows session and supply their UPN or `DOMAIN\user`. The report identifies the running account, device join state, Primary Refresh Token presence, Windows Hello key presence, and workplace registration. A missing Hello key can be expected where Hello is optional. An elevated or unverified session produces device findings and instructions to repeat the user check. Option 34 opens the report. [Microsoft’s dsregcmd field reference](https://learn.microsoft.com/en-us/entra/identity/devices/troubleshoot-device-dsregcmd)
+
+**Intune app installs and Autopilot setup (option 38).** On the affected Windows device, enter an app name or Intune app ID and the approximate failure time in device-local time. The report checks historical auto-enrollment events, the latest MDM event in the selected window, and matching records in the current Win32 app logs. The default window is the past 24 hours. A supplied time searches one hour on either side. For a stalled setup, select **S** to optionally collect an Autopilot CAB alongside the report under `out\HelpdeskLogs`. Review the CAB’s enrollment and device configuration details before sharing. Use the report’s tenant checks to verify assignment and compliance. [Win32 app log reference](https://learn.microsoft.com/en-us/intune/app-management/deployment/troubleshoot-win32) · [Autopilot setup troubleshooting](https://learn.microsoft.com/en-us/troubleshoot/mem/intune/device-enrollment/understand-troubleshoot-esp)
+
+**Windows Update failures (option 5).** Enter an optional ticket ID and KB number. The report includes the latest matching installation attempt, up to ten recent failed, partial, or aborted attempts, HRESULTs, the historical update service, current WSUS policy, restart indicators, and system-drive free space. History is limited to the newest 200 local records. Review the report under `out\HelpdeskLogs` before choosing whether to reset update components. Press Enter to finish after diagnosis. For unattended collection, run `.\scripts\Test-WindowsUpdateHealth.ps1 -TicketId INC123` on the affected Windows endpoint. [Windows Update Agent history fields](https://learn.microsoft.com/en-us/windows/win32/api/wuapi/nn-wuapi-iupdatehistoryentry)
 
 ### Remediation Actions (Audited)
 * **Printer Subsystem Reset (Option 1)**: Stops the Windows print spooler service, clears the local spool directory, and restarts the service.
