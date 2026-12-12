@@ -9,10 +9,25 @@ if ($PSScriptRoot) {
     $global:RepoRoot = Split-Path -Path $scriptDir -Parent
 }
 
-$global:AuditLogPath = Join-Path $global:RepoRoot 'out\HelpdeskLogs\audit.log'
+function Get-HelpdeskLogDirectory {
+    Join-Path $global:RepoRoot 'out\HelpdeskLogs'
+}
 
-# Ensure audit log directory exists
-$null = New-Item -Path (Split-Path -Path $global:AuditLogPath -Parent) -ItemType Directory -Force -ErrorAction SilentlyContinue
+$global:AuditLogPath = Join-Path (Get-HelpdeskLogDirectory) 'audit.log'
+
+function Test-TcpPort([string]$ComputerName, [int]$Port, [int]$TimeoutMs = 2000) {
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $connection = $client.BeginConnect($ComputerName, $Port, $null, $null)
+        if (-not $connection.AsyncWaitHandle.WaitOne($TimeoutMs)) { return $false }
+        $client.EndConnect($connection)
+        return $true
+    } catch {
+        return $false
+    } finally {
+        $client.Close()
+    }
+}
 
 function Write-AuditLog {
     [CmdletBinding()]
@@ -52,27 +67,23 @@ function Write-AuditLog {
 
     # 1. Log to local file
     try {
-        $logEntry | Out-File -FilePath $global:AuditLogPath -Append -Encoding UTF8 -ErrorAction SilentlyContinue
-    } catch {}
+        $null = New-Item -Path (Split-Path $global:AuditLogPath -Parent) -ItemType Directory -Force -ErrorAction Stop
+        $logEntry | Out-File -LiteralPath $global:AuditLogPath -Append -Encoding UTF8 -ErrorAction Stop
+    } catch {
+        Write-Warning "Could not write audit file '$global:AuditLogPath': $($_.Exception.Message)"
+    }
 
-    # 2. Log to Windows Event Log if available
-    if ($env:OS -eq "Windows_NT" -and (Get-Command Write-EventLog -ErrorAction SilentlyContinue)) {
+    if ($env:OS -eq 'Windows_NT') {
         try {
-            $source = "PowerShellHelpdeskToolkit"
-            # Attempt to register event source if not present
+            $source = 'PowerShellHelpdeskToolkit'
             if (-not [System.Diagnostics.EventLog]::SourceExists($source)) {
-                # New-EventLog requires administrative privileges
-                New-EventLog -LogName Application -Source $source -ErrorAction SilentlyContinue
+                [System.Diagnostics.EventLog]::CreateEventSource($source, 'Application')
             }
-            
-            if ([System.Diagnostics.EventLog]::SourceExists($source)) {
-                $entryType = 'Information'
-                if ($Severity -eq 'WARNING') { $entryType = 'Warning' }
-                elseif ($Severity -eq 'ERROR') { $entryType = 'Error' }
-
-                Write-EventLog -LogName Application -Source $source -EventId 1000 -EntryType $entryType -Message $logEntry -ErrorAction SilentlyContinue
-            }
-        } catch {}
+            $entryType = @{ INFO = 'Information'; WARNING = 'Warning'; ERROR = 'Error' }[$Severity]
+            [System.Diagnostics.EventLog]::WriteEntry($source, $logEntry, $entryType, 1000)
+        } catch {
+            Write-Warning "Could not write Application event log: $($_.Exception.Message)"
+        }
     }
 
     # Output to console

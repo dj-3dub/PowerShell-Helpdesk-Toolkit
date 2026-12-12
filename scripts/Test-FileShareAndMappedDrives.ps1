@@ -89,24 +89,13 @@ function Save-Cmd([string]$Name, [string]$CommandLine) {
   return $p
 }
 
-function Resolve-HostIp([string]$Host) {
+function Resolve-HostIp([string]$ComputerName) {
   try {
-    $res = Resolve-DnsName -Name $Host -ErrorAction Stop | Where-Object { $_.IPAddress } | Select-Object -First 1
+    $res = Resolve-DnsName -Name $ComputerName -ErrorAction Stop | Where-Object { $_.IPAddress } | Select-Object -First 1
     return $res.IPAddress
   } catch { return $null }
 }
 
-function Test-TcpPort([string]$Host, [int]$Port, [int]$TimeoutMs = 2000) {
-  try {
-    $client = New-Object System.Net.Sockets.TcpClient
-    $iar = $client.BeginConnect($Host, $Port, $null, $null)
-    $ok = $iar.AsyncWaitHandle.WaitOne($TimeoutMs, $false)
-    if (-not $ok) { $client.Close(); return $false }
-    $client.EndConnect($iar)
-    $client.Close()
-    return $true
-  } catch { return $false }
-}
 
 function Get-DefaultGateway {
   try {
@@ -118,9 +107,8 @@ function Get-DefaultGateway {
 }
 
 # Paths
-$scriptDir = Split-Path -Path $MyInvocation.MyCommand.Path -Parent
-$repoRoot  = Split-Path -Path (Split-Path -Path $scriptDir -Parent) -Parent
-$logsRoot  = Join-Path -Path $repoRoot -ChildPath 'out\HelpdeskLogs'
+. (Join-Path $PSScriptRoot 'Common.ps1')
+$logsRoot = Get-HelpdeskLogDirectory
 New-Dir $logsRoot
 
 $hostname  = $env:COMPUTERNAME
@@ -153,7 +141,7 @@ Try-Run "Adapter/IP" {
       $dns = @($i.DnsServer.ServerAddresses) -join ', '
       $gw  = $null
       if ($i.IPv4DefaultGateway) { $gw = @($i.IPv4DefaultGateway.NextHop) -join ',' }
-      LogLine ("If={0}  IPv4={1}  GW={2}  DNS={3}" -f $i.InterfaceAlias, $i.IPv4Address.IPAddress, ($gw ?? ''), $dns)
+      LogLine ("If={0}  IPv4={1}  GW={2}  DNS={3}" -f $i.InterfaceAlias, $i.IPv4Address.IPAddress, $gw, $dns)
     }
   }
 }
@@ -164,8 +152,7 @@ $gateway = Get-DefaultGateway
 Section "Default gateway"
 if ($gateway) {
   LogLine ("Gateway: {0}" -f $gateway)
-  $ping = $false
-  Try-Run "Ping gateway" { $ping = Test-Connection -ComputerName $gateway -Count 2 -Quiet -ErrorAction Stop }
+  $ping = [bool](Try-Run "Ping gateway" { Test-Connection -ComputerName $gateway -Count 2 -Quiet -ErrorAction Stop })
   LogLine ("Ping gateway: {0}" -f $ping)
 } else {
   LogLine "Gateway: (not detected)"
@@ -188,7 +175,7 @@ Save-Cmd -Name 'klist.txt'   -CommandLine 'klist'   | Out-Null
 
 # Auto-discover servers from mappings if not provided
 if (-not $Servers -or $Servers.Count -lt 1) {
-  Try-Run "Discover servers from SMB mappings" {
+  try {
     $maps = @(Get-SmbMapping -ErrorAction SilentlyContinue)
     $hosts = @()
     foreach ($m in $maps) {
@@ -196,12 +183,12 @@ if (-not $Servers -or $Servers.Count -lt 1) {
         $hosts += $Matches[1]
       }
     }
-    $hosts = $hosts | Where-Object { $_ } | Select-Object -Unique
+    $hosts = @($hosts | Where-Object { $_ } | Select-Object -Unique)
     if ($hosts.Count -gt 0) {
       $Servers = $hosts
       LogLine ("Auto-discovered file servers from mappings: {0}" -f ($Servers -join ', '))
     }
-  }
+  } catch { LogLine ("ERROR: Discover servers from SMB mappings: {0}" -f $_.Exception.Message) }
 }
 
 Section "Connectivity tests (DNS + TCP 445 SMB)"
@@ -210,16 +197,16 @@ if (-not $Servers -or $Servers.Count -lt 1) {
 } else {
   foreach ($s in $Servers) {
     $ip = Resolve-HostIp $s
-    LogLine ("Server: {0}  IP={1}" -f $s, ($ip ?? '(DNS failed)'))
+    if ($null -eq $ip) { $ip = '(DNS failed)' }
+    LogLine ("Server: {0}  IP={1}" -f $s, $ip)
 
-    $ping = $false
-    Try-Run "Ping $s" { $ping = Test-Connection -ComputerName $s -Count 2 -Quiet -ErrorAction Stop }
+    $ping = [bool](Try-Run "Ping $s" { Test-Connection -ComputerName $s -Count 2 -Quiet -ErrorAction Stop })
     LogLine ("  Ping: {0}" -f $ping)
 
-    $tcp445 = Test-TcpPort -Host $s -Port 445
+    $tcp445 = Test-TcpPort -ComputerName $s -Port 445
     LogLine ("  TCP 445 (SMB): {0}" -f $tcp445)
 
-    $tcp135 = Test-TcpPort -Host $s -Port 135
+    $tcp135 = Test-TcpPort -ComputerName $s -Port 135
     LogLine ("  TCP 135 (RPC): {0}" -f $tcp135)
   }
 }
@@ -228,8 +215,7 @@ Section "Share path tests"
 if ($Shares -and $Shares.Count -gt 0) {
   foreach ($unc in $Shares) {
     LogLine ("Share: {0}" -f $unc)
-    $ok = $false
-    Try-Run "Test-Path $unc" { $ok = Test-Path -Path $unc -ErrorAction Stop }
+    $ok = [bool](Try-Run "Test-Path $unc" { Test-Path -Path $unc -ErrorAction Stop })
     LogLine ("  Test-Path: {0}" -f $ok)
   }
 } else {
@@ -275,9 +261,14 @@ if ($EnableSafeRemediation) {
     if ($ans -match '^[Yy]') {
       $server = Read-Host "Enter server name (e.g. filesrv01)"
       if ($server) {
-        $cmd = 'net use \\\\{0} /delete /y' -f $server
-        LogLine ("Running: {0}" -f $cmd)
-        cmd /c $cmd 2>&1 | ForEach-Object { LogLine ("  {0}" -f $_) }
+        $label = '[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?'
+        if ($server.Length -gt 253 -or $server -cnotmatch "\A$label(?:\.$label)*\z") {
+          throw "Enter a hostname, fully qualified DNS name, or IPv4 address."
+        }
+        $target = "\\$server"
+        LogLine ("Removing net use connection to {0}" -f $target)
+        & net.exe use $target /delete /y 2>&1 | ForEach-Object { LogLine ("  {0}" -f $_) }
+        if ($LASTEXITCODE -ne 0) { throw "net.exe exited with code $LASTEXITCODE." }
       }
     }
   }

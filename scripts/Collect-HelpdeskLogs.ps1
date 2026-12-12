@@ -40,11 +40,10 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# repo root (normalize to plain filesystem path, no provider prefix)
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).ProviderPath
+. (Join-Path $PSScriptRoot 'Common.ps1')
 
 if (-not $OutputRoot) {
-    $OutputRoot = Join-Path $repoRoot 'out\HelpdeskLogs'
+    $OutputRoot = Get-HelpdeskLogDirectory
 }
 
 $null = New-Item -Path $OutputRoot -ItemType Directory -Force -ErrorAction SilentlyContinue
