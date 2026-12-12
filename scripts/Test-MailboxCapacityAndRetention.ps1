@@ -27,11 +27,11 @@
     Default is 90.
 
 .PARAMETER ExportCsv
-    If specified, exports results to a CSV under exports\Mailboxes.
+    If specified, exports results to a CSV under out\Mailboxes.
 
 .PARAMETER OutputPath
     Optional explicit CSV path. If not supplied and -ExportCsv is used,
-    the report is written to exports\Mailboxes\Test-MailboxCapacity-<timestamp>.csv
+    the report is written to out\Mailboxes\Test-MailboxCapacity-<timestamp>.csv
     under the repo root.
 
 .EXAMPLE
@@ -223,8 +223,8 @@ begin {
     }
 
     # repo root + export folder (for CSV)
-    $repoRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
-    $exportRoot = Join-Path $repoRoot 'exports\Mailboxes'
+    $repoRoot = Split-Path -Path $PSScriptRoot -Parent
+    $exportRoot = Join-Path $repoRoot 'out\Mailboxes'
     $null = New-Item -Path $exportRoot -ItemType Directory -Force -ErrorAction SilentlyContinue
 
     $script:results = New-Object System.Collections.Generic.List[object]

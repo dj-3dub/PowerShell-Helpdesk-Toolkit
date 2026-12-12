@@ -77,7 +77,7 @@ try {
 }
 
 try {
-    $u = Get-ADUser -Identity $Identity -Properties LockedOut,Enabled -ErrorAction Stop
+    $u = Get-HelpdeskADUser -Identity $Identity -Properties LockedOut,Enabled
     LogLine ("Found: {0}, Enabled: {1}, LockedOut: {2}" -f $u.SamAccountName, $u.Enabled, $u.LockedOut)
 
     if (-not $u.Enabled) {
@@ -97,7 +97,7 @@ try {
     }
 
     if ($PSCmdlet.ShouldProcess($Identity, "Unlock-ADAccount")) {
-        Unlock-ADAccount -Identity $Identity -ErrorAction Stop
+        Unlock-ADAccount -Identity $u -ErrorAction Stop
         LogLine "Unlock successful."
         Write-AuditLog -Severity INFO -Action "UnlockADAccount" -Message "Successfully unlocked Active Directory account for $Identity."
     }

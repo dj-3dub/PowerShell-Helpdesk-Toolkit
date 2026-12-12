@@ -67,7 +67,7 @@ $procNames = @('OneDrive', 'OneDriveStandaloneUpdater')
 $oneDrivePaths = @(
     "$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe",
     "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe",
-    "$env:ProgramFiles(x86)\Microsoft OneDrive\OneDrive.exe"
+    "${env:ProgramFiles(x86)}\Microsoft OneDrive\OneDrive.exe"
 )
 
 # --- Helper functions ---

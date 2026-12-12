@@ -58,7 +58,7 @@ $ErrorActionPreference = 'Stop'
 Write-Verbose "Starting endpoint pre-flight checks (HoursForEvents=$HoursForEvents, TestHost='$TestHost', CollectLogs=$CollectLogs)"
 
 # --- repo root + output folder (WSL/UNC-safe string-based) ---
-$repoRoot    = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+$repoRoot    = Split-Path -Path $PSScriptRoot -Parent
 $outputRoot  = Join-Path $repoRoot 'out\PreflightChecks'
 $timestamp   = Get-Date -Format 'yyyyMMdd-HHmmss'
 $sessionName = "Preflight_{0}_{1}" -f $env:COMPUTERNAME, $timestamp

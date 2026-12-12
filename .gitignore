@@ -1,5 +1,6 @@
 # Output / logs
 out/
+exports/
 *.zip
 *.txt
 
