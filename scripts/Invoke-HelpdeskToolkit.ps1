@@ -60,9 +60,16 @@ function Invoke-RepairNetwork {
 }
 
 function Invoke-RepairWindowsUpdate {
-    $script = Join-Path $scriptDir 'Repair-WindowsUpdate.ps1'
-    if (-not (Test-Path $script)) { throw "Missing: $script" }
-    & $script -Verbose
+    $params = @{}
+    $ticket = Read-Host "Ticket ID (optional)"
+    if ($ticket) { $params.TicketId = $ticket.Trim() }
+    $kb = Read-Host "KB number (optional, blank for all recent installations)"
+    if ($kb) { $params.KB = $kb.Trim() }
+    & (Join-Path $scriptDir 'Test-WindowsUpdateHealth.ps1') @params
+    $answer = Read-Host "Reset Windows Update components now? This stops services and clears SoftwareDistribution. (Y/N, default N)"
+    if ($answer -in 'Y','Yes') {
+        & (Join-Path $scriptDir 'Repair-WindowsUpdate.ps1') -Verbose
+    }
 }
 
 function Invoke-CollectHelpdeskLogs {
@@ -587,11 +594,13 @@ function Invoke-OutlookAuthDiagnostics {
 
     $ticket = Read-Host "Ticket ID (optional)"
     $tenant = Read-Host "Tenant hint (optional, e.g. contoso.com)"
+    $affected = Read-Host "Affected user's DOMAIN\user or UPN (optional for device-only triage)"
     $cmdkey = Read-Host "Include cmdkey /list output? (Y/N, default N) (Review before sharing!)"
 
     $params = @{ Verbose = $true }
     if ($ticket) { $params.TicketId = $ticket }
     if ($tenant) { $params.TenantHint = $tenant }
+    if ($affected) { $params.AffectedUser = $affected }
     if ($cmdkey -match '^[Yy]') { $params.IncludeCmdKey = $true }
 
     & $script @params
@@ -645,6 +654,27 @@ function Invoke-CitrixM365Diagnostics {
 }
 
 
+function Invoke-IntuneDiagnostics {
+    $mode = Read-Host "App install (A, default) or stalled Autopilot setup (S)?"
+    $params = @{}
+    if ($mode -in 'S','Setup') {
+        $params.Setup = $true
+        $collect = Read-Host "Collect a local Autopilot diagnostic CAB with device configuration details? (Y/N, default N)"
+        if ($collect -match '^[Yy]') { $params.CollectAutopilotBundle = $true }
+    } elseif ($mode -in '','A','App') {
+        $app = Read-Host "App display name or Intune app ID"
+        if ([string]::IsNullOrWhiteSpace($app)) { throw [OperationCanceledException]::new("No app supplied.") }
+        $params.AppName = $app.Trim()
+    } else { throw "Choose A for app install or S for setup." }
+    $when = Read-Host "Approximate failure time on the device (yyyy-MM-dd HH:mm, blank for last 24 hours)"
+    if ($when) {
+        $params.IncidentTime = [datetime]::ParseExact($when, 'yyyy-MM-dd HH:mm', [cultureinfo]::InvariantCulture)
+    }
+    $ticket = Read-Host "Ticket ID (optional)"
+    if ($ticket) { $params.TicketId = $ticket }
+    & (Join-Path $scriptDir 'Test-IntuneDeployment.ps1') @params
+}
+
 function Show-Menu {
     Clear-Host
     Write-Host "==========================================" -ForegroundColor Cyan
@@ -655,7 +685,7 @@ function Show-Menu {
     Write-Host " 2)  Reset Microsoft Teams cache"
     Write-Host " 3)  Reset Outlook profile"
     Write-Host " 4)  Repair network stack (DNS/Winsock/IP)"
-    Write-Host " 5)  Repair Windows Update components"
+    Write-Host " 5)  Diagnose Windows Update and optionally reset components"
     Write-Host " 6)  Collect helpdesk logs (ZIP)"
     Write-Host " 7)  Reset browser profiles (Chrome/Edge)"
     Write-Host " 8)  Check mailbox capacity and retention"
@@ -683,11 +713,12 @@ function Show-Menu {
     Write-Host "30)  View File Share Diagnostics Logs"
     Write-Host "31)  Print diagnostics (spooler/queue/ports/drivers/events)"
     Write-Host "32)  View Print Diagnostics Logs"
-    Write-Host "33)  Outlook auth prompts diagnostics (M365 sign-in loops)"
+    Write-Host "33)  Microsoft 365 sign-in prompts (Entra and Outlook diagnostics)"
     Write-Host "34)  View Outlook Auth Prompt Logs"
     Write-Host "35)  VPN connected but nothing resolves (Internal DNS diagnostics)"
     Write-Host "36)  View Internal DNS Diagnostics Logs"
     Write-Host "37)  Citrix Gateway & M365 Endpoint Diagnostics"
+    Write-Host "38)  Intune app install and Autopilot setup diagnostics"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -730,6 +761,7 @@ $menuActions = @{
     '35' = 'Invoke-InternalDnsDiagnostics'
     '36' = 'Invoke-ViewInternalDnsLogs'
     '37' = 'Invoke-CitrixM365Diagnostics'
+    '38' = 'Invoke-IntuneDiagnostics'
 }
 
 do {
@@ -753,7 +785,7 @@ do {
             Write-Warning $_.Exception.Message
         }
     } else {
-        Write-Host "Invalid selection. Choose 1-37 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-38 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)

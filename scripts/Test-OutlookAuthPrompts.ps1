@@ -19,6 +19,9 @@
 .PARAMETER TenantHint
   Optional tenant hint (e.g., contoso.com) to include in report notes.
 
+.PARAMETER AffectedUser
+  Affected user's DOMAIN\user or UPN. User-specific findings require a matching non-elevated session.
+
 .PARAMETER IncludeCmdKey
   Include `cmdkey /list` output (can contain target names; review before sharing). Default: off.
 
@@ -31,7 +34,8 @@
 param(
   [string]$TicketId,
   [string]$TenantHint,
-  [switch]$IncludeCmdKey
+  [switch]$IncludeCmdKey,
+  [string]$AffectedUser
 )
 
 Set-StrictMode -Version Latest
@@ -64,6 +68,7 @@ function TestEndpoint([string]$TargetHost,[int]$Port=443){
 
 # Paths
 . (Join-Path $PSScriptRoot 'Common.ps1')
+. (Join-Path $PSScriptRoot 'EntraSignIn.ps1')
 $logsRoot = Get-HelpdeskLogDirectory
 New-Dir $logsRoot
 
@@ -79,11 +84,25 @@ New-Dir $script:WorkDir
 Section "Outlook auth prompts - diagnostics"
 Log ("Host: {0}" -f $hostname)
 Log ("User: {0}\{1}" -f $env:USERDOMAIN, $env:USERNAME)
-TryRun "UPN" { Log ("UPN: {0}" -f (whoami /upn)) }
+
 Log ("Time: {0}" -f (Get-Date))
 Log ("Ticket: {0}" -f $TicketId)
 Log ("TenantHint: {0}" -f $TenantHint)
 Log ("Log: {0}" -f $script:LogPath)
+
+Section "Entra sign-in ticket summary"
+$context = Get-EntraRunContext
+$statusLines = @()
+try {
+  $rawStatus = @(dsregcmd.exe /status 2>&1)
+  $statusCode = $LASTEXITCODE
+  $rawStatus | Out-File -LiteralPath (Join-Path $script:WorkDir 'dsregcmd_status.txt') -Encoding UTF8
+  if ($statusCode -ne 0) { throw "dsregcmd exited with code $statusCode." }
+  $statusLines = $rawStatus
+} catch {
+  Log ("Device registration evidence unavailable: {0}" -f $_.Exception.Message)
+}
+Get-EntraSignInSummary -StatusLines $statusLines -Context $context -AffectedUser $AffectedUser | ForEach-Object { Log $_ }
 
 Section "Quick checks (proxy / time)"
 TryRun "Proxy (WinINet)" { SaveCmd "proxy_netsh_winhttp.txt" "netsh winhttp show proxy" | Out-Null }
@@ -96,9 +115,6 @@ TryRun "Proxy (Internet Settings)" {
   } else { Log "No Internet Settings key found (HKCU)." }
 }
 TryRun "Time status" { SaveCmd "w32tm_status.txt" "w32tm /query /status" | Out-Null }
-
-Section "Device registration (dsregcmd)"
-TryRun "dsregcmd status" { SaveCmd "dsregcmd_status.txt" "dsregcmd /status" | Out-Null }
 
 Section "Credential artifacts"
 if ($IncludeCmdKey) {
@@ -120,14 +136,6 @@ TryRun "WAM/ADAL keys presence" {
   foreach($pp in $paths){
     $exists = Test-Path $pp
     Log ("{0} : {1}" -f $pp, $exists)
-    if($exists){
-      try{
-        $val = Get-ItemProperty -Path $pp -ErrorAction Stop
-        foreach($n in ($val.PSObject.Properties | Select-Object -ExpandProperty Name)){
-          if($n -match 'Token|Refresh|Access|Secret|Password'){ continue } # avoid obvious sensitive names
-        }
-      } catch {}
-    }
   }
 }
 
