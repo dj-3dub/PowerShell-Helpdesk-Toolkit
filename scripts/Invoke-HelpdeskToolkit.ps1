@@ -669,6 +669,13 @@ function Invoke-IntuneDiagnostics {
     & (Join-Path $scriptDir 'Test-IntuneDeployment.ps1') @params
 }
 
+function Invoke-CDriveSpace {
+    $ticket = Read-Host "Ticket ID (optional)"
+    $params = @{}
+    if ($ticket) { $params.TicketId = $ticket.Trim() }
+    & (Join-Path $scriptDir 'Test-CDriveSpace.ps1') @params
+}
+
 function Show-Menu {
     Clear-Host
     Write-Host "==========================================" -ForegroundColor Cyan
@@ -713,6 +720,7 @@ function Show-Menu {
     Write-Host "36)  View Internal DNS Diagnostics Logs"
     Write-Host "37)  Citrix Gateway & M365 Endpoint Diagnostics"
     Write-Host "38)  Intune app install and Autopilot setup diagnostics"
+    Write-Host "39)  Diagnose low free space on C:"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -756,6 +764,7 @@ $menuActions = @{
     '36' = 'Invoke-ViewInternalDnsLogs'
     '37' = 'Invoke-CitrixM365Diagnostics'
     '38' = 'Invoke-IntuneDiagnostics'
+    '39' = 'Invoke-CDriveSpace'
 }
 
 do {
@@ -779,7 +788,7 @@ do {
             Write-Warning $_.Exception.Message
         }
     } else {
-        Write-Host "Invalid selection. Choose 1-38 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-39 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)

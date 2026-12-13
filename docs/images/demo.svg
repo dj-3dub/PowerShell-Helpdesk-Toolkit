@@ -23,7 +23,7 @@ text{font-family:"Cascadia Mono","Cascadia Code",Consolas,"DejaVu Sans Mono",Men
 <text class="l l8" x="22" y="210" xml:space="preserve"><tspan fill="#cccccc"> 5)  Diagnose Windows Update and optionally reset components</tspan></text>
 <text class="l l9" x="22" y="229" xml:space="preserve"><tspan fill="#cccccc"> 6)  Collect helpdesk logs (ZIP)</tspan></text>
 <text class="l l10" x="22" y="248" xml:space="preserve"><tspan fill="#cccccc"> 7)  Reset browser profiles (Chrome/Edge)</tspan></text>
-<text class="l l11" x="22" y="267" xml:space="preserve"><tspan fill="#767676">     ⋮   options 8–38: VPN, proxy, Wi-Fi, identity, Intune, BitLocker, print, file shares…</tspan></text>
+<text class="l l11" x="22" y="267" xml:space="preserve"><tspan fill="#767676">     ⋮   options 8–39: VPN, proxy, Wi-Fi, identity, Intune, BitLocker, print, file shares…</tspan></text>
 <text class="l l12" x="22" y="286" xml:space="preserve"><tspan fill="#cccccc"> Q)  Quit</tspan></text>
 <text class="l l13" x="22" y="305" xml:space="preserve"><tspan fill="#cccccc"></tspan></text>
 <text class="l l14" x="22" y="324" xml:space="preserve"><tspan fill="#cccccc">Select an option: </tspan><tspan fill="#f2f2f2">5</tspan></text>
