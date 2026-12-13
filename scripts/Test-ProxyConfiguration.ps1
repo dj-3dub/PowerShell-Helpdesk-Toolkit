@@ -11,8 +11,9 @@
 
   Writes a human-readable log to out\HelpdeskLogs for easy ticket attachment.
 
-  Safe remediation is OPTIONAL and limited to:
-    - netsh winhttp reset proxy
+  Remediation is OPTIONAL and limited to:
+    - netsh winhttp reset proxy, only when WinHTTP has a proxy set and the operator confirms
+      after seeing it; the previous setting is backed up to a .reg file first
     - ipconfig /flushdns
     - restarting WinHTTP Web Proxy Auto-Discovery Service (WinHttpAutoProxySvc) if present
   It does NOT modify user Internet Options registry settings unless you explicitly choose to do so (not included here).
@@ -21,7 +22,7 @@
   Optional ticket identifier used in log naming.
 
 .PARAMETER EnableSafeRemediation
-  If set, performs the limited safe remediation actions above.
+  If set, offers the limited remediation actions above.
 
 .PARAMETER TestUrl
   URL used for a simple web request test. Default: https://www.msftconnecttest.com/connecttest.txt
@@ -213,9 +214,34 @@ LogLine "  - Leftover VPN/Zscaler settings after disconnect"
 LogLine "  - Environment variables forcing proxy for CLI tools"
 
 if ($EnableSafeRemediation) {
-  Section "Safe remediation (optional)"
-  LogLine "Running: netsh winhttp reset proxy"
-  Try-Run "netsh winhttp reset proxy" { (netsh winhttp reset proxy 2>&1) | ForEach-Object { LogLine $_ } }
+  Section "Remediation (optional)"
+  if ([string]::IsNullOrWhiteSpace($winHttpRaw)) {
+    LogLine "WinHTTP proxy could not be read, so it was left unchanged."
+  } elseif ($winHttpRaw -match 'Direct access \(no proxy server\)') {
+    LogLine "WinHTTP is already Direct, so no WinHTTP reset is needed."
+  } else {
+    LogLine "Current WinHTTP proxy:"
+    $winHttpRaw.Split("`n") | Where-Object { $_.Trim() } | ForEach-Object { LogLine ("  " + $_.TrimEnd()) }
+    LogLine "Many organisations set a machine-wide WinHTTP proxy on purpose (for example Zscaler or a corporate egress proxy)."
+    LogLine "Resetting it can break Windows Update, Intune and Defender traffic."
+    $answer = Read-Host "Reset the WinHTTP proxy to Direct? Only do this if the setting above is stale or unexpected. (Y/N, default N)"
+    if ($answer -match '^[Yy]') {
+      Try-Run "netsh winhttp reset proxy" {
+        $backup = Join-Path $logsRoot (($baseName -join '_') + '_WinHttpSettings.reg')
+        & reg.exe export 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings\Connections' $backup /y 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+          throw "Could not back up the WinHTTP settings (reg export exit code $LASTEXITCODE), so the proxy was left unchanged."
+        }
+        LogLine ("Backed up WinHTTP settings to {0}. To restore: reg import ""{0}""" -f $backup)
+        LogLine "Running: netsh winhttp reset proxy"
+        (netsh winhttp reset proxy 2>&1) | ForEach-Object { LogLine $_ }
+        if ($LASTEXITCODE -ne 0) { throw "netsh exited with code $LASTEXITCODE." }
+        Write-AuditLog -Severity INFO -Action "ProxyRemediation" -Message "Reset the WinHTTP proxy to Direct." -Details "Previous settings backed up to $backup"
+      }
+    } else {
+      LogLine "WinHTTP proxy left unchanged."
+    }
+  }
 
   LogLine ""
   LogLine "Running: ipconfig /flushdns"

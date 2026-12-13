@@ -107,7 +107,8 @@ Fix the network first: a broken connection makes every later check fail. Then ru
 
 ## Safe by default
 
-- **Diagnostics are read-only.** Some offer extra "safe remediation" steps (DNS flush, WinHTTP reset, `net use` cleanup, `klist purge`) only if you say yes to a prompt. These are in options 14, 16, 22, 29 and 35.
+- **Diagnostics are read-only.** Some offer extra remediation steps (DNS flush, WinHTTP reset, `net use` cleanup, `klist purge`) only if you say yes to a prompt. These are in options 14, 16, 22, 29 and 35. Option 16 only offers the WinHTTP reset when a WinHTTP proxy is set, shows it first, asks again and backs it up to a `.reg` file: many organisations set that proxy on purpose.
+- **Some steps drop the network.** Option 4 and the Wi-Fi remediation in option 22 disconnect remote-control and RDP sessions for a moment. Option 4 asks before it starts, needs an elevated PowerShell, and always renews the IP address once it has released it.
 - **Repairs change things:** options 1, 2, 3, 4, 7, 9, 12, 19 and 20, plus the reset that option 5 offers after its report. Make sure the user has saved their work. For executives or legal staff, check with their manager first.
 - **Repairs keep a way back.** The Outlook profile is exported to a `.reg` file before removal. OST files, browser profiles and `SoftwareDistribution` are renamed, not deleted.
 - **Shared hosts are respected.** Apps are closed only in the current Windows session, so other users on a Citrix/RDS server keep working.
@@ -117,7 +118,7 @@ Options 19 and 20 accept a username, UPN or `DOMAIN\user`. For a qualified name,
 
 Option 6 exports System and Application events from the requested time window. If an event export fails, the ZIP name ends in `-partial.zip` and `CollectionErrors.txt` inside it identifies the affected channels.
 
-Option 11 omits BitLocker recovery passwords from console output. To include them in a CSV, explicitly select that option during export or run the script with both `-ExportCsv` and `-IncludeRecoveryKeys`. Restrict access to that CSV.
+Option 11 omits BitLocker recovery passwords from console output. To include them in a CSV, explicitly select that option during export or run the script with both `-ExportCsv` and `-IncludeRecoveryKeys`. On Windows the CSV is limited to your account, SYSTEM and Administrators before the passwords are written, and the export is recorded in the audit log. Delete the CSV once it is no longer needed.
 
 ## Audit trail
 
@@ -136,7 +137,13 @@ sequenceDiagram
     M->>L: Outcome: returned · cancelled · failed
 ```
 
-Entries go to `out\HelpdeskLogs\audit.log`. When PowerShell runs elevated, they also go to the Windows **Application** log (source `PowerShellHelpdeskToolkit`). Each line records the time, severity, machine and analyst, script and action, and the outcome with any error details. This gives you a trail for ISO 27001, SOC 2 or client audit reviews.
+Entries go to `out\HelpdeskLogs\audit.log`, and also to the Windows **Application** log (source `PowerShellHelpdeskToolkit`) once that source is registered. Registering it needs admin rights, so do it once per machine in an elevated PowerShell:
+
+```powershell
+New-EventLog -LogName Application -Source PowerShellHelpdeskToolkit
+```
+
+Until then, non-elevated sessions (which the user-profile repairs need) show one warning and write to `audit.log` only. The account running the toolkit must be able to write to the `out` folder, so don't install it in a folder standard users can't write to. Anyone who can write to `out` can also edit `audit.log`; treat the event log as the copy you rely on. Each line records the time, severity, machine and analyst, script and action, and the outcome with any error details. This gives you a trail for ISO 27001, SOC 2 or client audit reviews.
 
 <details>
 <summary><b>Example audit log</b></summary>

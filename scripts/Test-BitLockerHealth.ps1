@@ -20,8 +20,10 @@
     If specified, exports a CSV report under out\BitLocker in the repo root.
 
 .PARAMETER IncludeRecoveryKeys
-    Requires -ExportCsv. Includes recovery passwords only in the CSV. Use cautiously
-    and protect the resulting file. By default, recovery keys are omitted.
+    Requires -ExportCsv. Includes recovery passwords only in the CSV. On Windows the CSV
+    is restricted to the current account, SYSTEM and Administrators before the passwords
+    are written, and the export is recorded in the audit log. By default, recovery keys
+    are omitted.
 
 .PARAMETER OutputPath
     Optional explicit CSV path. If not supplied and -ExportCsv is used,
@@ -62,8 +64,10 @@ if (-not $blCmd) {
     throw "Get-BitLockerVolume not found. This script requires the BitLocker module (Windows 8+/Server 2012+)."
 }
 
+. (Join-Path $PSScriptRoot 'Common.ps1')
+
 # repo root + export folder (string-based, WSL/UNC safe)
-$repoRoot   = Split-Path -Path $PSScriptRoot -Parent
+$repoRoot   = $global:RepoRoot
 $exportRoot = Join-Path $repoRoot 'out\BitLocker'
 $null = New-Item -Path $exportRoot -ItemType Directory -Force -ErrorAction SilentlyContinue
 
@@ -178,8 +182,25 @@ if ($ExportCsv -and $results.Count -gt 0) {
         $OutputPath = Join-Path $exportRoot "Test-BitLockerHealth-$timestamp.csv"
     }
 
+    if ($IncludeRecoveryKeys) {
+        # Restrict the file before any recovery password is written to it.
+        $null = New-Item -Path $OutputPath -ItemType File -Force
+        try {
+            Set-HelpdeskPrivateFileAcl -Path $OutputPath
+        } catch {
+            Remove-Item -LiteralPath $OutputPath -Force -ErrorAction SilentlyContinue
+            throw "Could not restrict access to '$OutputPath', so recovery passwords were not exported: $($_.Exception.Message)"
+        }
+    }
+
     $results | Export-Csv -Path $OutputPath -NoTypeInformation -Encoding UTF8
     Write-Host "BitLocker health report exported to: $OutputPath" -ForegroundColor Green
+
+    if ($IncludeRecoveryKeys) {
+        $withKeys = @($results | Where-Object { $_.RecoveryPasswords }).Count
+        Write-AuditLog -Severity WARNING -Action "BitLockerRecoveryKeyExport" -Message ("Exported BitLocker recovery passwords for {0} of {1} volume(s) to {2}." -f $withKeys, $results.Count, $OutputPath)
+        Write-Host "This file contains recovery passwords. Delete it once it is no longer needed." -ForegroundColor Yellow
+    }
 }
 else {
     Write-Host "BitLocker health check completed." -ForegroundColor Green

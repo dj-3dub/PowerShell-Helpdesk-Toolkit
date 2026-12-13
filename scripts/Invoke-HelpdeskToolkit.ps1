@@ -56,6 +56,13 @@ function Invoke-ResetOutlook {
 function Invoke-RepairNetwork {
     $script = Join-Path $scriptDir 'Repair-NetworkStack.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
+
+    Write-Host "This resets Winsock and TCP/IP and releases and renews the IP address." -ForegroundColor Yellow
+    Write-Host "The network drops for a moment: remote-control and RDP sessions to this PC will disconnect." -ForegroundColor Yellow
+    $confirm = Read-Host "Continue? (Y/N, default N)"
+    if ($confirm -notmatch '^[Yy]') {
+        throw [OperationCanceledException]::new("Cancelled by operator.")
+    }
     & $script -Verbose
 }
 
@@ -343,7 +350,7 @@ function Invoke-ProxyDiagnostics {
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $ticket = Read-Host "Ticket ID (optional)"
-    $remedAns = Read-Host "Run safe remediation (WinHTTP reset + flush DNS) if suggested? (Y/N, default N)"
+    $remedAns = Read-Host "Offer remediation after the checks (flush DNS, restart the WPAD service, and a WinHTTP proxy reset that asks first)? (Y/N, default N)"
 
     $params = @{ Verbose = $true }
     if (-not [string]::IsNullOrWhiteSpace($ticket)) { $params.TicketId = $ticket }
@@ -431,7 +438,7 @@ function Invoke-WiFiDiagnostics {
     $includeWlan = $true
     if ($wlanAns -match '^[Nn]') { $includeWlan = $false }
 
-    $remedAns = Read-Host "Run safe remediation (flush DNS, renew, restart Wi-Fi service)? (Y/N, default N)"
+    $remedAns = Read-Host "Run remediation (flush DNS, renew IP, restart Wi-Fi service)? Wi-Fi drops briefly and remote sessions may disconnect. (Y/N, default N)"
     $enableRemed = $false
     if ($remedAns -match '^[Yy]') { $enableRemed = $true }
 
