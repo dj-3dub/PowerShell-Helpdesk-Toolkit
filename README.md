@@ -7,7 +7,7 @@
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
   <a href="https://github.com/dj-3dub/PowerShell-Helpdesk-Toolkit/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/dj-3dub/PowerShell-Helpdesk-Toolkit/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Tested with Pester 5" src="https://img.shields.io/badge/tested%20with-Pester%205-4cc38a">
-  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
 </p>
 
 A menu-driven PowerShell toolkit for Tier 2/3 desktop support. Pick a ticket type, answer a couple of prompts, and get a timestamped report in `out\HelpdeskLogs`. Every menu action is written to an audit log, and repairs keep a way back wherever user data is involved.
@@ -245,4 +245,4 @@ GitHub Actions runs the tests and PSScriptAnalyzer on every push to `main` and e
 
 **Tim Heverin** · [LinkedIn](https://www.linkedin.com/in/tim-heverin/)
 
-MIT licensed.
+[MIT licensed](LICENSE).
