@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 38 menu options across network and VPN, identity, Microsoft 365, endpoint health, printing, and evidence collection" width="900">
+  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 39 menu options across network and VPN, identity, Microsoft 365, endpoint health, printing, and evidence collection" width="900">
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
 | 🌐 | **Network & VPN** | 4 · 10 · 14 · 16 · 22 · 29 · 35 · 37 | "VPN is up but nothing resolves", slow Wi-Fi, proxy/PAC problems, mapped drives, Citrix gateway reachability |
 | 🔐 | **Identity** | 18 · 19 · 20 · 21 · 33 | Account lockouts and their source, AD unlock and password reset, repeated Microsoft 365 sign-in prompts |
 | 📨 | **Microsoft 365 apps** | 2 · 3 · 8 · 9 · 12 | Teams cache, Outlook profile and OST rebuild, OneDrive sync, mailbox quota |
-| 🖥️ | **Endpoint health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 | Failed updates, Intune app installs and Autopilot, BitLocker, slow logons and GPOs, "what changed?" |
+| 🖥️ | **Endpoint health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 | Low disk space, failed updates, Intune app installs and Autopilot, BitLocker, slow logons and GPOs, "what changed?" |
 | 🖨️ | **Printing** | 1 · 31 | Stuck queues, spooler, ports and drivers |
 | 📦 | **Evidence** | 6 + log viewers | One ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
 
@@ -83,6 +83,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
 36)  View Internal DNS Diagnostics Logs
 37)  Citrix Gateway & M365 Endpoint Diagnostics
 38)  Intune app install and Autopilot setup diagnostics
+39)  Diagnose low free space on C:
  Q)  Quit
 ```
 
@@ -153,6 +154,15 @@ A normal return means the menu handler finished. Individual probe results, skipp
 </details>
 
 ## Scenario notes
+
+<details>
+<summary><b>Low free space on C: (option 39)</b></summary>
+
+Run on the affected Windows endpoint. The report flags C: when free space falls below either 10 GiB or 10%. It ranks common locations, including Windows temporary files, update downloads, crash dumps, the Recycle Bin, and the running user's default Downloads and Temp folders on C:. Run in the affected user's session to include their folders. The scan reads file metadata and skips linked and offline paths. Inaccessible or capped scans are labeled. Reported sizes are logical file sizes across selected locations.
+
+For a ticket with different thresholds, run `.\scripts\Test-CDriveSpace.ps1 -TicketId INC123 -MinimumFreeGiB 20 -MinimumFreePercent 5`. Each location has a default limit of 20,000 entries, configurable with `-MaxEntriesPerLocation`. Findings appear on screen before the toolkit saves the report under `out\HelpdeskLogs`.
+
+</details>
 
 <details>
 <summary><b>🔐 Microsoft 365 sign-in prompts (option 33)</b></summary>
