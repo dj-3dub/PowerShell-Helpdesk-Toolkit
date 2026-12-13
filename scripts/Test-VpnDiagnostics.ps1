@@ -63,7 +63,7 @@ $ErrorActionPreference = 'Stop'
 Write-Verbose "Starting VPN diagnostics..."
 
 # --- repo root + output folder (WSL/UNC safe string-based) ---
-$repoRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+$repoRoot = Split-Path -Path $PSScriptRoot -Parent
 
 if (-not $OutputRoot) {
     $OutputRoot = Join-Path $repoRoot 'out\VpnDiagnostics'

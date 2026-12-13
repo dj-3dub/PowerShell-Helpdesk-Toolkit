@@ -78,7 +78,7 @@ try {
 }
 
 try {
-    $u = Get-ADUser -Identity $Identity -Properties Enabled -ErrorAction Stop
+    $u = Get-HelpdeskADUser -Identity $Identity -Properties Enabled
     LogLine ("Found: {0}, Enabled: {1}" -f $u.SamAccountName, $u.Enabled)
 
     if (-not $u.Enabled) {
@@ -101,14 +101,14 @@ try {
     $requireChange = -not ($setChange -match '^[Nn]')
 
     if ($PSCmdlet.ShouldProcess($Identity, "Set-ADAccountPassword -Reset")) {
-        Set-ADAccountPassword -Identity $Identity -Reset -NewPassword $tempPwd -ErrorAction Stop
+        Set-ADAccountPassword -Identity $u -Reset -NewPassword $tempPwd -ErrorAction Stop
         LogLine "Password reset successful."
         Write-AuditLog -Severity INFO -Action "ForceADPasswordReset" -Message "Successfully reset AD password for $Identity."
-    }
 
-    if ($requireChange) {
-        Set-ADUser -Identity $Identity -ChangePasswordAtLogon $true -ErrorAction Stop
-        LogLine "Set ChangePasswordAtLogon = true"
+        if ($requireChange) {
+            Set-ADUser -Identity $u -ChangePasswordAtLogon $true -ErrorAction Stop
+            LogLine "Set ChangePasswordAtLogon = true"
+        }
     }
 
 } catch {

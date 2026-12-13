@@ -29,6 +29,26 @@ function Test-TcpPort([string]$ComputerName, [int]$Port, [int]$TimeoutMs = 2000)
     }
 }
 
+function Get-HelpdeskADUser {
+    # Get-ADUser -Identity does not accept a UPN or DOMAIN\user, so resolve those forms first.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$Identity,
+        [string[]]$Properties = @('Enabled')
+    )
+
+    $value = $Identity.Trim()
+    if ($value -match '@') {
+        $escaped = $value -replace "'", "''"
+        $users = @(Get-ADUser -Filter "UserPrincipalName -eq '$escaped'" -Properties $Properties -ErrorAction Stop)
+        if ($users.Count -eq 0) { throw "No AD user found with UPN '$value'." }
+        if ($users.Count -gt 1) { throw "More than one AD user has UPN '$value'." }
+        return $users[0]
+    }
+    if ($value -match '\\') { $value = $value.Split('\')[-1] }
+    Get-ADUser -Identity $value -Properties $Properties -ErrorAction Stop
+}
+
 function Write-AuditLog {
     [CmdletBinding()]
     param(
@@ -95,7 +115,8 @@ function Write-AuditLog {
             Write-Warning "${Action}: ${Message}"
         }
         'ERROR' {
-            Write-Error "${Action}: ${Message}"
+            # Report without terminating the caller, which is usually already in a catch block.
+            Write-Error "${Action}: ${Message}" -ErrorAction Continue
         }
     }
 }

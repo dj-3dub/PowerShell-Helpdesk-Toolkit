@@ -103,13 +103,13 @@ function Get-ScanPstPath {
 
     $candidates = @(
         "$env:ProgramFiles\Microsoft Office\root\Office16\scanpst.exe",
-        "$env:ProgramFiles(x86)\Microsoft Office\root\Office16\scanpst.exe",
+        "${env:ProgramFiles(x86)}\Microsoft Office\root\Office16\scanpst.exe",
         "$env:ProgramFiles\Microsoft Office\Office16\scanpst.exe",
-        "$env:ProgramFiles(x86)\Microsoft Office\Office16\scanpst.exe",
+        "${env:ProgramFiles(x86)}\Microsoft Office\Office16\scanpst.exe",
         "$env:ProgramFiles\Microsoft Office\root\Office15\scanpst.exe",
-        "$env:ProgramFiles(x86)\Microsoft Office\root\Office15\scanpst.exe",
+        "${env:ProgramFiles(x86)}\Microsoft Office\root\Office15\scanpst.exe",
         "$env:ProgramFiles\Microsoft Office\Office15\scanpst.exe",
-        "$env:ProgramFiles(x86)\Microsoft Office\Office15\scanpst.exe"
+        "${env:ProgramFiles(x86)}\Microsoft Office\Office15\scanpst.exe"
     )
 
     foreach ($c in $candidates) {
@@ -122,7 +122,7 @@ function Get-ScanPstPath {
     # Fallback: search under ProgramFiles for scanpst.exe (can be slow but thorough)
     $roots = @(
         "$env:ProgramFiles\Microsoft Office",
-        "$env:ProgramFiles(x86)\Microsoft Office"
+        "${env:ProgramFiles(x86)}\Microsoft Office"
     ) | Where-Object { $_ -and (Test-Path $_) }
 
     foreach ($r in $roots) {

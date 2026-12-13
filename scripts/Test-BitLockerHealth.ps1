@@ -17,7 +17,7 @@
     passwords in the CSV (off by default; use with care).
 
 .PARAMETER ExportCsv
-    If specified, exports a CSV report under exports\BitLocker in the repo root.
+    If specified, exports a CSV report under out\BitLocker in the repo root.
 
 .PARAMETER IncludeRecoveryKeys
     If specified, includes recovery passwords in the CSV. Use cautiously
@@ -25,7 +25,7 @@
 
 .PARAMETER OutputPath
     Optional explicit CSV path. If not supplied and -ExportCsv is used,
-    the report is written to exports\BitLocker\Test-BitLockerHealth-<timestamp>.csv.
+    the report is written to out\BitLocker\Test-BitLockerHealth-<timestamp>.csv.
 
 .EXAMPLE
     .\Test-BitLockerHealth.ps1 -Verbose
@@ -59,8 +59,8 @@ if (-not $blCmd) {
 }
 
 # repo root + export folder (string-based, WSL/UNC safe)
-$repoRoot   = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
-$exportRoot = Join-Path $repoRoot 'exports\BitLocker'
+$repoRoot   = Split-Path -Path $PSScriptRoot -Parent
+$exportRoot = Join-Path $repoRoot 'out\BitLocker'
 $null = New-Item -Path $exportRoot -ItemType Directory -Force -ErrorAction SilentlyContinue
 
 Write-Verbose "Repo root  : $repoRoot"

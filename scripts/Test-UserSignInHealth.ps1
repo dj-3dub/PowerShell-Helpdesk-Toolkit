@@ -33,6 +33,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+. (Join-Path $PSScriptRoot 'Common.ps1')
+
 $scriptDir = Split-Path -Path $MyInvocation.MyCommand.Path -Parent
 $logsRoot  = Join-Path -Path (Split-Path $scriptDir -Parent) -ChildPath 'out\HelpdeskLogs'
 
@@ -82,7 +84,7 @@ try {
 
 if ($adAvailable) {
     try {
-        $u = Get-ADUser -Identity $Identity -Properties Enabled,LockedOut,PasswordExpired,PasswordLastSet,LastLogonDate,AccountExpirationDate,PasswordNeverExpires,msDS-UserPasswordExpiryTimeComputed -ErrorAction Stop
+        $u = Get-HelpdeskADUser -Identity $Identity -Properties Enabled,LockedOut,PasswordExpired,PasswordLastSet,LastLogonDate,AccountExpirationDate,PasswordNeverExpires,msDS-UserPasswordExpiryTimeComputed -ErrorAction Stop
 
         LogLine ("Found AD user: {0}" -f $u.SamAccountName)
         LogLine ("Enabled: {0}" -f $u.Enabled)

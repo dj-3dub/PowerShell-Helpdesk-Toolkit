@@ -189,11 +189,11 @@ function Restart-Browser {
         'Chrome' {
             $exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
             if (-not (Test-Path $exe)) {
-                $exe = "$env:ProgramFiles(x86)\Google\Chrome\Application\chrome.exe"
+                $exe = "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe"
             }
         }
         'Edge' {
-            $exe = "$env:ProgramFiles(x86)\Microsoft\Edge\Application\msedge.exe"
+            $exe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
             if (-not (Test-Path $exe)) {
                 $exe = "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
             }

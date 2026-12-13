@@ -25,7 +25,7 @@
   How far back to search event logs. Default: 24.
 
 .PARAMETER MaxEvents
-  Maximum number of events to retrieve per event ID. Default: 2000.
+  Maximum number of events for the target user to keep per event ID. Default: 2000.
 
 .PARAMETER TicketId
   Optional ticket identifier used in log naming.
@@ -88,22 +88,8 @@ function Section {
   LogLine $line
 }
 
-function Try-GetWinEvent {
-  param(
-    [hashtable]$Filter,
-    [int]$Take = 2000
-  )
-  try {
-    return Get-WinEvent -FilterHashtable $Filter -ErrorAction Stop | Select-Object -First $Take
-  } catch {
-    LogLine ("ERROR reading Security log (EventId {0}): {1}" -f $Filter.Id, $_.Exception.Message)
-    LogLine "Tip: Run PowerShell as Administrator and/or run on a DC that has the Security events."
-    return @()
-  }
-}
-
 function Parse-EventXml {
-  param([System.Diagnostics.Eventing.Reader.EventRecord]$Event)
+  param($Event)  # EventRecord; untyped so tests can supply simulated records
   $xml = [xml]$Event.ToXml()
   $data = @{}
   foreach ($d in $xml.Event.EventData.Data) {
@@ -112,6 +98,29 @@ function Parse-EventXml {
     $data[$name] = [string]$d.'#text'
   }
   return $data
+}
+
+function Get-UserSecurityEvent {
+  # Matches the user before applying the cap, so other users' events cannot crowd out the target.
+  param(
+    [hashtable]$Filter,
+    [string]$UserName,
+    [int]$Take = 2000
+  )
+  try {
+    Get-WinEvent -FilterHashtable $Filter -ErrorAction Stop |
+      ForEach-Object {
+        $data = Parse-EventXml -Event $_
+        if ($data['TargetUserName'] -ieq $UserName) {
+          [pscustomobject]@{ Event = $_; Data = $data }
+        }
+      } |
+      Select-Object -First $Take
+  } catch {
+    if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { return }
+    LogLine ("ERROR reading Security log (EventId {0}): {1}" -f $Filter.Id, $_.Exception.Message)
+    LogLine "Tip: Run PowerShell as Administrator and/or run on a DC that has the Security events."
+  }
 }
 
 Section "Account lockout source detection"
@@ -124,22 +133,19 @@ LogLine ("Log: {0}" -f $logPath)
 $start = (Get-Date).AddHours(-1 * [Math]::Abs($Hours))
 
 Section "Event ID 4740 (lockout) - strongest signal when present"
-$events4740 = Try-GetWinEvent -Filter @{ LogName='Security'; Id=4740; StartTime=$start } -Take $MaxEvents
+$events4740 = @(Get-UserSecurityEvent -Filter @{ LogName='Security'; Id=4740; StartTime=$start } -UserName $shortUser -Take $MaxEvents)
 
 $lockoutHits = @()
-foreach ($e in $events4740) {
-  $data = Parse-EventXml -Event $e
+foreach ($match in $events4740) {
+  $e = $match.Event
+  $data = $match.Data
   $target = $data['TargetUserName']
-  if ([string]::IsNullOrWhiteSpace($target)) { continue }
-
-  if ($target -ieq $shortUser) {
-    $lockoutHits += [pscustomobject]@{
-      TimeCreated        = $e.TimeCreated
-      TargetUserName     = $target
-      TargetDomainName   = $data['TargetDomainName']
-      CallerComputerName = $data['CallerComputerName']
-      EventRecordId      = $e.RecordId
-    }
+  $lockoutHits += [pscustomobject]@{
+    TimeCreated        = $e.TimeCreated
+    TargetUserName     = $target
+    TargetDomainName   = $data['TargetDomainName']
+    CallerComputerName = $data['CallerComputerName']
+    EventRecordId      = $e.RecordId
   }
 }
 
@@ -174,27 +180,24 @@ if (-not $lockoutHits -or $lockoutHits.Count -eq 0) {
 }
 
 Section "Event ID 4625 (failed logon) - best effort (may be noisy)"
-$events4625 = Try-GetWinEvent -Filter @{ LogName='Security'; Id=4625; StartTime=$start } -Take $MaxEvents
+$events4625 = @(Get-UserSecurityEvent -Filter @{ LogName='Security'; Id=4625; StartTime=$start } -UserName $shortUser -Take $MaxEvents)
 
 $failedHits = @()
-foreach ($e in $events4625) {
-  $data = Parse-EventXml -Event $e
+foreach ($match in $events4625) {
+  $e = $match.Event
+  $data = $match.Data
   $target = $data['TargetUserName']
-  if ([string]::IsNullOrWhiteSpace($target)) { continue }
-
-  if ($target -ieq $shortUser) {
-    $failedHits += [pscustomobject]@{
-      TimeCreated      = $e.TimeCreated
-      TargetUserName   = $target
-      TargetDomainName = $data['TargetDomainName']
-      WorkstationName  = $data['WorkstationName']
-      IpAddress        = $data['IpAddress']
-      LogonType        = $data['LogonType']
-      Status           = $data['Status']
-      SubStatus        = $data['SubStatus']
-      AuthPackage      = $data['AuthenticationPackageName']
-      EventRecordId    = $e.RecordId
-    }
+  $failedHits += [pscustomobject]@{
+    TimeCreated      = $e.TimeCreated
+    TargetUserName   = $target
+    TargetDomainName = $data['TargetDomainName']
+    WorkstationName  = $data['WorkstationName']
+    IpAddress        = $data['IpAddress']
+    LogonType        = $data['LogonType']
+    Status           = $data['Status']
+    SubStatus        = $data['SubStatus']
+    AuthPackage      = $data['AuthenticationPackageName']
+    EventRecordId    = $e.RecordId
   }
 }
 
