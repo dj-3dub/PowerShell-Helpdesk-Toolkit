@@ -229,18 +229,16 @@ function Invoke-OutlookOstRepair {
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $identity = Read-Host "Filter OSTs by identity (email/UPN substring)? (optional, press Enter to process all)"
-    $modeInput = Read-Host "Mode: Rebuild (R), Scan (S), or Both (B)? (default R)"
-    $mode = 'Rebuild'
-    switch -Regex ($modeInput) {
-        '^[Ss]' { $mode = 'Scan' }
-        '^[Bb]' { $mode = 'Both' }
+
+    $confirm = Read-Host "This closes Outlook and renames the matching OST files so Outlook rebuilds them. Continue? (Y/N)"
+    if ($confirm -notmatch '^[Yy]') {
+        throw [OperationCanceledException]::new("Cancelled by operator.")
     }
 
-    $backupAns = Read-Host "Backup OST files before changes? (Y/N, default Y)"
-    $backupSwitch = $true
-    if ($backupAns -match '^[Nn]') { $backupSwitch = $false }
+    $backupAns = Read-Host "Also copy OST files to a backup folder first? Renamed OSTs are kept either way. (Y/N, default N)"
+    $backupSwitch = $backupAns -match '^[Yy]'
 
-    $params = @{ Mode = $mode; Verbose = $true }
+    $params = @{ Verbose = $true }
     if (-not [string]::IsNullOrWhiteSpace($identity)) { $params.Identity = $identity }
     if ($backupSwitch) { $params.Backup = $true }
 
@@ -692,7 +690,7 @@ function Show-Menu {
     Write-Host " 9)  Repair OneDrive sync (Soft/Reset + logs)"
     Write-Host "10)  VPN diagnostics (connectivity + routing)"
     Write-Host "11)  BitLocker health check (local machine)"
-    Write-Host "12)  Outlook OST repair (scan/rebuild)"
+    Write-Host "12)  Outlook OST rebuild"
     Write-Host "13)  Endpoint pre-flight checks"
     Write-Host "14)  Network performance diagnostics (slow/intermittent)"
     Write-Host "15)  View Network Performance Logs"

@@ -76,9 +76,8 @@ function Stop-OneDriveProcess {
     [CmdletBinding()]
     param()
 
-    foreach ($name in $procNames) {
-        Write-Verbose "Stopping process '$name' (if running)..."
-        Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    if ($PSCmdlet.ShouldProcess(($procNames -join ', '), "Close OneDrive in this session")) {
+        Stop-SessionProcess -Name $procNames
     }
 }
 
@@ -154,6 +153,7 @@ function Start-OneDriveClient {
 Write-Host "=== OneDrive Repair ($Mode) ===" -ForegroundColor Cyan
 
 try {
+    Assert-SessionUserContext -Operation 'OneDrive repair'
     Stop-OneDriveProcess
 
     if ($BackupLogs) {

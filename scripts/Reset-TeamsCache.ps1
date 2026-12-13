@@ -10,6 +10,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
 try {
+    Assert-SessionUserContext -Operation 'Teams cache reset'
+
     $classicCache = Join-Path $env:APPDATA 'Microsoft\Teams'
     $modernCache = Join-Path $env:LOCALAPPDATA 'Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams'
     $installation = Join-Path $env:LOCALAPPDATA 'Microsoft\Teams'
