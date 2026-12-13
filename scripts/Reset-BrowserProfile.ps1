@@ -78,9 +78,8 @@ function Stop-BrowserProcess {
         [Parameter(Mandatory = $true)][string[]]$ProcessNames
     )
 
-    foreach ($name in $ProcessNames) {
-        Write-Verbose "Stopping process '$name' if running..."
-        Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    if ($PSCmdlet.ShouldProcess(($ProcessNames -join ', '), "Close browser in this session")) {
+        Stop-SessionProcess -Name $ProcessNames
     }
 }
 
@@ -213,6 +212,8 @@ function Restart-Browser {
 # --- Main logic ---
 
 try {
+    Assert-SessionUserContext -Operation 'Browser profile reset'
+
     $targetBrowsers = switch ($Browser) {
         'Chrome' { @('Chrome') }
         'Edge'   { @('Edge') }

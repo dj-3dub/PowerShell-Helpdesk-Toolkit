@@ -8,7 +8,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
 $services = @('wuauserv','bits','cryptsvc')
-$dist = "C:\Windows\SoftwareDistribution"
+$systemRoot = if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\Windows' }
+$dist = Join-Path $systemRoot 'SoftwareDistribution'
 
 try {
     if ($PSCmdlet.ShouldProcess("Windows Update Components", "Reset cache and restart services")) {
@@ -19,9 +20,12 @@ try {
             }
         }
 
-        if (Test-Path $dist) {
-            Write-Verbose "Removing SoftwareDistribution folder '$dist'..."
-            Remove-Item $dist -Recurse -Force
+        # Rename rather than delete, so the update history database (DataStore) can be recovered.
+        $archived = $null
+        if (Test-Path -LiteralPath $dist) {
+            $archived = 'SoftwareDistribution.old-{0}' -f (Get-Date -Format 'yyyyMMdd-HHmmss')
+            Write-Verbose "Renaming '$dist' to '$archived'..."
+            Rename-Item -LiteralPath $dist -NewName $archived
         }
 
         foreach ($svc in $services) {
@@ -31,9 +35,13 @@ try {
             }
         }
 
-        Write-AuditLog -Severity INFO -Action "RepairWindowsUpdate" -Message "Successfully reset Windows Update components (stopped services, cleared SoftwareDistribution, restarted services)."
+        $outcome = if ($archived) { "renamed SoftwareDistribution to $archived" } else { 'SoftwareDistribution was not present' }
+        Write-AuditLog -Severity INFO -Action "RepairWindowsUpdate" -Message "Reset Windows Update components (stopped services, $outcome, restarted services)."
+        Write-Host "Windows Update repair completed." -ForegroundColor Green
+        if ($archived) {
+            Write-Host "The previous folder is kept at $(Join-Path $systemRoot $archived). Delete it once updates install successfully." -ForegroundColor Yellow
+        }
     }
-    Write-Host "Windows Update repair completed." -ForegroundColor Green
 }
 catch {
     # Attempt to restart services in case of failure
@@ -46,5 +54,5 @@ catch {
     }
     
     Write-AuditLog -Severity ERROR -Action "RepairWindowsUpdate" -Message "Failed to repair Windows Update components." -Details $_.Exception.Message
-    Write-Error "Failed to repair Windows Update components: $($_.Exception.Message)"
+    throw
 }

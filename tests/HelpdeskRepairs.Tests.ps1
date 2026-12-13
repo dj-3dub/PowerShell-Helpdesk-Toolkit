@@ -15,6 +15,7 @@ function Get-HelpdeskLogDirectory { Join-Path $global:RepoRoot 'out\HelpdeskLogs
 function Write-AuditLog($Severity, $Action, $Message, $Details) {
     if ($Severity -eq 'ERROR') { throw "$Message $Details" }
 }
+function Assert-SessionUserContext($Operation) {}
 '@
     }
 

@@ -15,6 +15,67 @@ function Get-HelpdeskLogDirectory {
 
 $global:AuditLogPath = Join-Path (Get-HelpdeskLogDirectory) 'audit.log'
 
+function Get-CurrentSessionId {
+    [System.Diagnostics.Process]::GetCurrentProcess().SessionId
+}
+
+function Stop-SessionProcess {
+    # Stops matching processes in this Windows session only. On shared Citrix/RDS hosts,
+    # other users' sessions must be left alone, even when running elevated.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string[]]$Name)
+
+    $sessionId = Get-CurrentSessionId
+    foreach ($process in @(Get-Process -Name $Name -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $sessionId })) {
+        Write-Verbose "Stopping $($process.ProcessName) (PID $($process.Id)) in session $sessionId"
+        try {
+            Stop-Process -Id $process.Id -Force -ErrorAction Stop
+        } catch {
+            # A process that exited on its own between listing and stopping is fine.
+            $process.Refresh()
+            if (-not $process.HasExited) { throw }
+        }
+    }
+}
+
+function Get-CurrentAccountName {
+    try { [System.Security.Principal.WindowsIdentity]::GetCurrent().Name } catch { $null }
+}
+
+function Get-SessionDesktopUser {
+    # The owner of explorer.exe in this session is the person signed in at this desktop.
+    try {
+        $sessionId = Get-CurrentSessionId
+        $shell = Get-CimInstance -ClassName Win32_Process -Filter "Name = 'explorer.exe' AND SessionId = $sessionId" -ErrorAction Stop |
+            Select-Object -First 1
+        if (-not $shell) { return $null }
+        $owner = Invoke-CimMethod -InputObject $shell -MethodName GetOwner -ErrorAction Stop
+        if ($owner.ReturnValue -ne 0 -or -not $owner.User) { return $null }
+        if ($owner.Domain) { return '{0}\{1}' -f $owner.Domain, $owner.User }
+        return $owner.User
+    } catch {
+        Write-Verbose "Could not identify the desktop user: $($_.Exception.Message)"
+        return $null
+    }
+}
+
+function Assert-SessionUserContext {
+    # User-profile repairs change the profile of the account running PowerShell. If an analyst
+    # starts PowerShell as a separate admin account, that is the admin's profile, not the user's.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$Operation)
+
+    $running = Get-CurrentAccountName
+    $desktop = Get-SessionDesktopUser
+    if (-not $running -or -not $desktop) {
+        Write-Warning "$Operation changes the profile of the account running PowerShell. Could not confirm that this is the signed-in user; continue only if it is."
+        return
+    }
+    if ($running -ne $desktop) {
+        throw "$Operation would change the profile of $running, but $desktop is signed in to this session. Run it from $desktop's own PowerShell session, without 'Run as different user'."
+    }
+}
+
 function Test-TcpPort([string]$ComputerName, [int]$Port, [int]$TimeoutMs = 2000) {
     $client = New-Object System.Net.Sockets.TcpClient
     try {
