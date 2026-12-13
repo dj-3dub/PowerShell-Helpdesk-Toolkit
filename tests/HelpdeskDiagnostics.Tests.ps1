@@ -4,6 +4,8 @@ Describe 'Helpdesk diagnostics and auditing' {
         $root = Join-Path $TestDrive 'toolkit'
         $scripts = Join-Path $root 'scripts'
         Copy-Item $source $scripts -Recurse
+        # The network repair requires elevation, which cannot be granted on the test host.
+        Add-Content (Join-Path $scripts 'Common.ps1') "`nfunction Test-HelpdeskElevated { `$true }"
         $logs = Join-Path $root 'out/HelpdeskLogs'
         $audit = Join-Path $logs 'audit.log'
         $savedGlobals = @{}
@@ -42,8 +44,6 @@ Describe 'Helpdesk diagnostics and auditing' {
         @{ step = 'ipconfig /flushdns'; count = 1 }
         @{ step = 'netsh winsock reset'; count = 2 }
         @{ step = 'netsh int ip reset'; count = 3 }
-        @{ step = 'ipconfig /release'; count = 4 }
-        @{ step = 'ipconfig /renew'; count = 5 }
     ) {
         $calls = [Collections.Generic.List[string]]::new()
         $failingCommand = $step
@@ -57,6 +57,25 @@ Describe 'Helpdesk diagnostics and auditing' {
         $calls.Count | Should -Be $count
         Get-Content $audit -Tail 1 | Should -Match ([regex]::Escape("$step failed with exit code 7"))
         Get-Content $audit -Tail 1 | Should -Match '\[ERROR\]'
+    }
+
+    It 'finishes with a warning when <step> reports a failure' -ForEach @(
+        @{ step = 'ipconfig /release' }
+        @{ step = 'ipconfig /renew' }
+    ) {
+        # Either command fails when any one adapter does, so the repair carries on and renews.
+        $calls = [Collections.Generic.List[string]]::new()
+        $failingCommand = $step
+        function Record-Step($command) {
+            $calls.Add($command)
+            $global:LASTEXITCODE = if ($command -eq $failingCommand) { 7 } else { 0 }
+        }
+        function ipconfig { Record-Step "ipconfig $args" }
+        function netsh { Record-Step "netsh $args" }
+        & (Join-Path $scripts 'Repair-NetworkStack.ps1') 3>$null
+        $calls.Count | Should -Be 5
+        Get-Content $audit -Tail 1 | Should -Match ([regex]::Escape("$step exited with code 7"))
+        Get-Content $audit -Tail 1 | Should -Match '\[WARNING\]'
     }
 
     It 'audits success after all network commands return zero' {

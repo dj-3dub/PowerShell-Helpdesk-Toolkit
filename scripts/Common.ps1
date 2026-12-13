@@ -38,6 +38,35 @@ function Stop-SessionProcess {
     }
 }
 
+function Test-HelpdeskElevated {
+    try {
+        $principal = [System.Security.Principal.WindowsPrincipal][System.Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch {
+        $false
+    }
+}
+
+function Set-HelpdeskPrivateFileAcl {
+    # Limits a file to the current account, SYSTEM and Administrators. Used before writing secrets.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    if ($env:OS -ne 'Windows_NT') { return }
+    $acl = Get-Acl -LiteralPath $Path
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($rule in @($acl.Access)) { $null = $acl.RemoveAccessRule($rule) }
+    $owners = @(
+        [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+        [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')      # SYSTEM
+        [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')  # Administrators
+    )
+    foreach ($sid in $owners) {
+        $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'Allow'))
+    }
+    Set-Acl -LiteralPath $Path -AclObject $acl
+}
+
 function Get-CurrentAccountName {
     try { [System.Security.Principal.WindowsIdentity]::GetCurrent().Name } catch { $null }
 }
@@ -168,7 +197,10 @@ function Write-AuditLog {
         Write-Warning "Could not write audit file '$global:AuditLogPath': $($_.Exception.Message)"
     }
 
-    if ($env:OS -eq 'Windows_NT') {
+    # Registering the source needs admin rights. Without it, non-elevated sessions (which the
+    # user-profile repairs require) cannot write the event log, so warn once and use the file only.
+    $eventLogOff = (Test-Path Variable:global:HelpdeskEventLogUnavailable) -and $global:HelpdeskEventLogUnavailable
+    if ($env:OS -eq 'Windows_NT' -and -not $eventLogOff) {
         try {
             $source = 'PowerShellHelpdeskToolkit'
             if (-not [System.Diagnostics.EventLog]::SourceExists($source)) {
@@ -177,7 +209,9 @@ function Write-AuditLog {
             $entryType = @{ INFO = 'Information'; WARNING = 'Warning'; ERROR = 'Error' }[$Severity]
             [System.Diagnostics.EventLog]::WriteEntry($source, $logEntry, $entryType, 1000)
         } catch {
-            Write-Warning "Could not write Application event log: $($_.Exception.Message)"
+            $global:HelpdeskEventLogUnavailable = $true
+            Write-Warning (("Audit entries go to '{0}' only for the rest of this session: the Application event log could not be written ({1}). " +
+                "To fix this, run once in an elevated PowerShell: New-EventLog -LogName Application -Source PowerShellHelpdeskToolkit") -f $global:AuditLogPath, $_.Exception.Message)
         }
     }
 
