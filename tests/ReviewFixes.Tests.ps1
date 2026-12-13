@@ -9,7 +9,7 @@ Describe 'Review fixes' {
         $scripts = Join-Path $toolkit 'scripts'
         New-Item $scripts -ItemType Directory -Force | Out-Null
         # The real Common.ps1 writes only under the copied toolkit; the event log is skipped off Windows.
-        foreach ($name in 'Common','Unlock-UserAccount','Force-PasswordReset','Find-UserLockoutSource','Test-BitLockerHealth') {
+        foreach ($name in 'Common','Invoke-HelpdeskToolkit','Unlock-UserAccount','Force-PasswordReset','Find-UserLockoutSource','Test-BitLockerHealth') {
             Copy-Item (Join-Path $source "$name.ps1") $scripts
         }
         $env:OS = $null
@@ -43,11 +43,17 @@ Describe 'Review fixes' {
                     MountPoint = 'C:'; VolumeType = 'OperatingSystem'; ProtectionStatus = 'On'
                     VolumeStatus = 'FullyEncrypted'; EncryptionPercentage = 100; EncryptionMethod = 'XtsAes256'
                     CapacityGB = 100; AutoUnlockEnabled = $null
-                    KeyProtector = @([pscustomobject]@{ KeyProtectorType = 'Tpm'; RecoveryPassword = $null })
+                    KeyProtector = @([pscustomobject]@{ KeyProtectorType = 'RecoveryPassword'; RecoveryPassword = 'fixture-marker' })
                 }
             }
             & (Join-Path $scripts 'Test-BitLockerHealth.ps1') -ExportCsv
             @(Get-ChildItem (Join-Path $toolkit 'out/BitLocker') -Filter *.csv).Count | Should -Be 1
+            (Import-Csv (Get-ChildItem (Join-Path $toolkit 'out/BitLocker') -Filter *.csv).FullName).RecoveryPasswords | Should -BeNullOrEmpty
+            $export = Join-Path $TestDrive 'explicit.csv'
+            $output = & (Join-Path $scripts 'Test-BitLockerHealth.ps1') -ExportCsv -IncludeRecoveryKeys -OutputPath $export *>&1
+            ($output | Out-String) | Should -Not -Match 'fixture-marker'
+            (Import-Csv $export).RecoveryPasswords | Should -Be 'fixture-marker'
+            { & (Join-Path $scripts 'Test-BitLockerHealth.ps1') -IncludeRecoveryKeys } | Should -Throw '*requires -ExportCsv*'
             Test-Path (Join-Path $TestDrive 'exports') | Should -BeFalse
         }
     }
@@ -68,27 +74,38 @@ Describe 'Review fixes' {
     Context 'AD identity resolution' {
         BeforeEach {
             $global:ReviewAdCalls = [Collections.Generic.List[string]]::new()
+            function Get-ADDomain($Identity, $Server) {
+                if (-not $Identity -or $Server -ne $Identity) { throw 'Expected an explicit domain lookup.' }
+                [pscustomobject]@{ NetBIOSName = 'SALES'; DNSRoot = 'sales.example.test' }
+            }
             function Get-ADUser {
-                param($Identity, $Filter, $Properties)
+                param($Identity, $Filter, $Properties, $Server)
+                if ($Server) { $global:ReviewAdCalls.Add("Server:$Server") }
                 if ($Filter) { $global:ReviewAdCalls.Add("Filter:$Filter") } else { $global:ReviewAdCalls.Add("Identity:$Identity") }
                 [pscustomobject]@{ SamAccountName = 'jdoe'; Enabled = $true; LockedOut = $true; DistinguishedName = 'CN=jdoe' }
             }
         }
         It 'looks up a UPN with a filter' {
-            (Get-HelpdeskADUser -Identity 'jdoe@contoso.com').SamAccountName | Should -Be 'jdoe'
+            (Resolve-HelpdeskADAccount -Identity 'jdoe@contoso.com').User.SamAccountName | Should -Be 'jdoe'
             $global:ReviewAdCalls | Should -Be @("Filter:UserPrincipalName -eq 'jdoe@contoso.com'")
         }
-        It 'strips the domain from DOMAIN\user' {
-            $null = Get-HelpdeskADUser -Identity 'CONTOSO\jdoe'
-            $global:ReviewAdCalls | Should -Be @('Identity:jdoe')
+        It 'uses the qualified domain for lookup and unlock' {
+            function Unlock-ADAccount($Identity, $Server) { $global:ReviewAdCalls.Add("Unlock:$Server/$($Identity.DistinguishedName)") }
+            Mock Read-Host { 'Y' }
+            & (Join-Path $scripts 'Unlock-UserAccount.ps1') -Identity 'SALES\jdoe'
+            $global:ReviewAdCalls | Should -Be @('Server:sales.example.test','Identity:jdoe','Unlock:sales.example.test/CN=jdoe')
+        }
+        It 'rejects a directory whose domain differs from the supplied qualifier' {
+            { Resolve-HelpdeskADAccount 'OTHER\jdoe' } | Should -Throw '*belongs to*'
+            $global:ReviewAdCalls.Count | Should -Be 0
         }
         It 'escapes quotes in a UPN filter' {
-            $null = Get-HelpdeskADUser -Identity "o'brien@contoso.com"
+            $null = Resolve-HelpdeskADAccount -Identity "o'brien@contoso.com"
             $global:ReviewAdCalls | Should -Be @("Filter:UserPrincipalName -eq 'o''brien@contoso.com'")
         }
         It 'fails when no user has the UPN' {
             function Get-ADUser { param($Identity, $Filter, $Properties) }
-            { Get-HelpdeskADUser -Identity 'nobody@contoso.com' } | Should -Throw '*No AD user*'
+            { Resolve-HelpdeskADAccount -Identity 'nobody@contoso.com' } | Should -Throw '*No AD user*'
         }
         It 'unlocks the account resolved from a UPN' {
             $global:ReviewUnlocked = $null
@@ -97,15 +114,39 @@ Describe 'Review fixes' {
             & (Join-Path $scripts 'Unlock-UserAccount.ps1') -Identity 'jdoe@contoso.com'
             $global:ReviewUnlocked.DistinguishedName | Should -Be 'CN=jdoe'
         }
+        It 'reports the completed password reset to the menu when the next-logon setting fails' {
+            $global:ReviewChanges = [Collections.Generic.List[string]]::new()
+            function Set-ADAccountPassword { $global:ReviewChanges.Add('password') }
+            function Set-ADUser { $global:ReviewChanges.Add('mustchange'); throw 'fixture policy failure' }
+            $answers = [Collections.Generic.Queue[string]]::new()
+            foreach ($answer in '20','jdoe','partial','Y','fixture','Y','Q') { $answers.Enqueue($answer) }
+            function Read-Host { $answers.Dequeue() }
+            function Pause {}
+            function Clear-Host {}
+            & (Join-Path $scripts 'Invoke-HelpdeskToolkit.ps1') 2>$null 3>$null
+            $global:ReviewChanges | Should -Be @('password','mustchange')
+            $report = Get-Content (Join-Path $logs '*_partial.txt') -Raw
+            $report | Should -Match 'Password reset succeeded.*ChangePasswordAtLogon failed'
+            $report | Should -Not -Match 'Password reset failed'
+            Get-Content $global:AuditLogPath -Tail 1 | Should -Match 'Menu option 20 failed.*Password reset succeeded.*fixture policy failure'
+        }
+        It 'propagates a failed password reset before attempting the next-logon setting' {
+            $global:ReviewChanges = [Collections.Generic.List[string]]::new()
+            function Set-ADAccountPassword { throw 'fixture reset error' }
+            function Set-ADUser { $global:ReviewChanges.Add('mustchange') }
+            Mock Read-Host { 'Y' }
+            { & (Join-Path $scripts 'Force-PasswordReset.ps1') -Identity 'jdoe' 2>$null } | Should -Throw '*fixture reset error*'
+            $global:ReviewChanges.Count | Should -Be 0
+        }
         It 'makes no AD changes during a password reset preview' {
             $global:ReviewChanges = [Collections.Generic.List[string]]::new()
-            function Set-ADAccountPassword { param($Identity, [switch]$Reset, $NewPassword) $global:ReviewChanges.Add('password') }
-            function Set-ADUser { param($Identity, $ChangePasswordAtLogon) $global:ReviewChanges.Add('mustchange') }
+            function Set-ADAccountPassword { param($Identity, [switch]$Reset, $NewPassword, $Server) $global:ReviewChanges.Add("password:$Server") }
+            function Set-ADUser { param($Identity, $ChangePasswordAtLogon, $Server) $global:ReviewChanges.Add("mustchange:$Server") }
             Mock Read-Host { 'Y' }
             & (Join-Path $scripts 'Force-PasswordReset.ps1') -Identity 'jdoe' -WhatIf
             $global:ReviewChanges.Count | Should -Be 0
-            & (Join-Path $scripts 'Force-PasswordReset.ps1') -Identity 'jdoe'
-            $global:ReviewChanges | Should -Be @('password','mustchange')
+            & (Join-Path $scripts 'Force-PasswordReset.ps1') -Identity 'SALES\jdoe'
+            $global:ReviewChanges | Should -Be @('password:sales.example.test','mustchange:sales.example.test')
         }
     }
 

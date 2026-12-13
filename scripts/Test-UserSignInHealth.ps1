@@ -84,7 +84,8 @@ try {
 
 if ($adAvailable) {
     try {
-        $u = Get-HelpdeskADUser -Identity $Identity -Properties Enabled,LockedOut,PasswordExpired,PasswordLastSet,LastLogonDate,AccountExpirationDate,PasswordNeverExpires,msDS-UserPasswordExpiryTimeComputed -ErrorAction Stop
+        $target = Resolve-HelpdeskADAccount -Identity $Identity -Properties Enabled,LockedOut,PasswordExpired,PasswordLastSet,LastLogonDate,AccountExpirationDate,PasswordNeverExpires,msDS-UserPasswordExpiryTimeComputed -ErrorAction Stop
+        $u = $target.User
 
         LogLine ("Found AD user: {0}" -f $u.SamAccountName)
         LogLine ("Enabled: {0}" -f $u.Enabled)

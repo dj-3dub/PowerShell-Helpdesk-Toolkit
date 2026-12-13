@@ -7,7 +7,7 @@
     This is an impactful action - script includes confirmation prompts.
 
 .PARAMETER Identity
-    samAccountName or UPN.
+    sAMAccountName, UPN or DOMAIN\user.
 
 .PARAMETER TicketId
     Optional ticket identifier used in log naming.
@@ -78,7 +78,9 @@ try {
 }
 
 try {
-    $u = Get-HelpdeskADUser -Identity $Identity -Properties Enabled
+    $target = Resolve-HelpdeskADAccount -Identity $Identity -Properties Enabled
+    $u = $target.User
+    $writeParameters = $target.WriteParameters
     LogLine ("Found: {0}, Enabled: {1}" -f $u.SamAccountName, $u.Enabled)
 
     if (-not $u.Enabled) {
@@ -89,7 +91,7 @@ try {
     LogLine "You will be prompted for a temporary password (secure)."
     LogLine "Best practice: require change at next logon."
 
-    $confirm = Read-Host "Proceed with password reset for this user? (Y/N)"
+    $confirm = Read-Host "Proceed with password reset for $($u.DistinguishedName)? (Y/N)"
     if ($confirm -notmatch '^[Yy]') {
         LogLine "Cancelled by operator."
         return
@@ -100,20 +102,28 @@ try {
     $setChange = Read-Host "Require change at next logon? (Y/N, default Y)"
     $requireChange = -not ($setChange -match '^[Nn]')
 
-    if ($PSCmdlet.ShouldProcess($Identity, "Set-ADAccountPassword -Reset")) {
-        Set-ADAccountPassword -Identity $u -Reset -NewPassword $tempPwd -ErrorAction Stop
-        LogLine "Password reset successful."
-        Write-AuditLog -Severity INFO -Action "ForceADPasswordReset" -Message "Successfully reset AD password for $Identity."
-
-        if ($requireChange) {
-            Set-ADUser -Identity $u -ChangePasswordAtLogon $true -ErrorAction Stop
-            LogLine "Set ChangePasswordAtLogon = true"
-        }
-    }
-
+    if (-not $PSCmdlet.ShouldProcess($u.DistinguishedName, "Set-ADAccountPassword -Reset")) { return }
+    Set-ADAccountPassword @writeParameters -Reset -NewPassword $tempPwd
 } catch {
     LogLine ("Password reset failed: {0}" -f $_.Exception.Message)
     Write-AuditLog -Severity ERROR -Action "ForceADPasswordReset" -Message "Failed to reset AD password for $Identity." -Details $_.Exception.Message
+    throw
+}
+
+LogLine "Password reset successful."
+Write-AuditLog -Severity INFO -Action "ForceADPasswordReset" -Message "Successfully reset AD password for $($u.DistinguishedName)."
+
+if ($requireChange) {
+    try {
+        Set-ADUser @writeParameters -ChangePasswordAtLogon $true
+    } catch {
+        $outcome = "Password reset succeeded for $($u.DistinguishedName), but setting ChangePasswordAtLogon failed. Verify the setting and retry only that step."
+        LogLine "$outcome $($_.Exception.Message)"
+        Write-AuditLog -Severity ERROR -Action "ForceADPasswordReset" -Message $outcome -Details $_.Exception.Message
+        throw "$outcome $($_.Exception.Message)"
+    }
+    LogLine "Set ChangePasswordAtLogon = true"
+    Write-AuditLog -Severity INFO -Action "ForceADPasswordReset" -Message "Set ChangePasswordAtLogon for $($u.DistinguishedName)."
 }
 
 Section "Complete"
