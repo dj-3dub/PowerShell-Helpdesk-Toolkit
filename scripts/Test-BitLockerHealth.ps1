@@ -20,7 +20,7 @@
     If specified, exports a CSV report under out\BitLocker in the repo root.
 
 .PARAMETER IncludeRecoveryKeys
-    If specified, includes recovery passwords in the CSV. Use cautiously
+    Requires -ExportCsv. Includes recovery passwords only in the CSV. Use cautiously
     and protect the resulting file. By default, recovery keys are omitted.
 
 .PARAMETER OutputPath
@@ -51,6 +51,10 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+if ($IncludeRecoveryKeys -and -not $ExportCsv) {
+    throw '-IncludeRecoveryKeys requires -ExportCsv.'
+}
 
 # Ensure BitLocker cmdlets exist
 $blCmd = Get-Command -Name Get-BitLockerVolume -ErrorAction SilentlyContinue
@@ -133,7 +137,7 @@ foreach ($vol in $volumes) {
         if ($kp.KeyProtectorType) {
             $kpTypes += $kp.KeyProtectorType
         }
-        if ($kp.KeyProtectorType -eq 'RecoveryPassword' -and $kp.RecoveryPassword) {
+        if ($IncludeRecoveryKeys -and $kp.KeyProtectorType -eq 'RecoveryPassword' -and $kp.RecoveryPassword) {
             $recoveryKeys += $kp.RecoveryPassword
         }
     }
@@ -164,10 +168,6 @@ foreach ($vol in $volumes) {
     Write-Host ("  Capacity             : {0} GB" -f $capacityGB)
     Write-Host ("  AutoUnlockEnabled    : {0}" -f $autoUnlock)
     Write-Host ("  KeyProtectorTypes    : {0}" -f $kpTypesString)
-
-    if ($IncludeRecoveryKeys -and $recoveryKeys.Count -gt 0) {
-        Write-Host ("  RecoveryPasswords    : {0}" -f ($recoveryKeys -join '; '))
-    }
 
     Write-Host ""
 }

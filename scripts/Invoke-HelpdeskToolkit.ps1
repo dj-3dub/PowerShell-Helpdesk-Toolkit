@@ -210,16 +210,12 @@ function Invoke-BitLockerHealth {
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $exportAns = Read-Host "Export BitLocker report to CSV? (Y/N, default Y)"
-    $exportSwitch = $true
-    if ($exportAns -match '^[Nn]') { $exportSwitch = $false }
-
-    $recoveryAns = Read-Host "Include recovery keys in CSV? (Y/N, default N) (Sensitive!)"
-    $includeRecovery = $false
-    if ($recoveryAns -match '^[Yy]') { $includeRecovery = $true }
-
     $params = @{ Verbose = $true }
-    if ($exportSwitch)    { $params.ExportCsv = $true }
-    if ($includeRecovery) { $params.IncludeRecoveryKeys = $true }
+    if ($exportAns -notmatch '^[Nn]') {
+        $params.ExportCsv = $true
+        $recoveryAns = Read-Host "Include recovery keys in CSV? (Y/N, default N) (Sensitive!)"
+        if ($recoveryAns -match '^[Yy]') { $params.IncludeRecoveryKeys = $true }
+    }
 
     & $script @params
 }
@@ -379,7 +375,7 @@ function Invoke-UnlockAdAccount {
     $script = Join-Path $scriptDir 'Unlock-UserAccount.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $user = Read-Host "Enter AD username/UPN to unlock"
+    $user = Read-Host "Enter AD username, UPN or DOMAIN\user to unlock"
     if ([string]::IsNullOrWhiteSpace($user)) { throw [OperationCanceledException]::new("Cancelled by operator.") }
 
     $ticket = Read-Host "Ticket ID (optional)"
@@ -394,7 +390,7 @@ function Invoke-ForceAdPasswordReset {
     $script = Join-Path $scriptDir 'Force-PasswordReset.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $user = Read-Host "Enter AD username/UPN to reset password"
+    $user = Read-Host "Enter AD username, UPN or DOMAIN\user to reset password"
     if ([string]::IsNullOrWhiteSpace($user)) { throw [OperationCanceledException]::new("Cancelled by operator.") }
 
     $ticket = Read-Host "Ticket ID (optional)"

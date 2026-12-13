@@ -85,10 +85,15 @@ Describe 'User-context repairs' {
             Mock Get-CurrentAccountName { 'CONTOSO\adm-analyst' }
             { Assert-SessionUserContext -Operation 'Fixture' } | Should -Throw '*CONTOSO\adm-analyst*CONTOSO\jdoe*'
         }
-        It 'warns and continues when the signed-in user cannot be identified' {
+        It 'stops an OST rebuild when the desktop user cannot be verified' {
             Mock Get-SessionDesktopUser { $null }
-            Assert-SessionUserContext -Operation 'Fixture' -WarningVariable warnings 3>$null
-            $warnings | Should -Match 'Could not confirm'
+            Mock Stop-SessionProcess {}
+            { & (Join-Path $scripts 'Repair-OutlookOst.ps1') 2>$null } | Should -Throw '*verified desktop user*'
+            Should -Invoke Stop-SessionProcess -Times 0 -Exactly
+        }
+        It 'refuses when the running account cannot be verified' {
+            Mock Get-CurrentAccountName { $null }
+            { Assert-SessionUserContext -Operation 'Fixture' } | Should -Throw '*verified desktop user*'
         }
         It 'stops an Outlook profile reset before closing Outlook for the wrong account' {
             Mock Get-CurrentAccountName { 'CONTOSO\adm-analyst' }

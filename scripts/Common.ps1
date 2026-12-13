@@ -68,8 +68,7 @@ function Assert-SessionUserContext {
     $running = Get-CurrentAccountName
     $desktop = Get-SessionDesktopUser
     if (-not $running -or -not $desktop) {
-        Write-Warning "$Operation changes the profile of the account running PowerShell. Could not confirm that this is the signed-in user; continue only if it is."
-        return
+        throw "$Operation requires a verified desktop user. Open PowerShell in the affected user's signed-in desktop session and try again."
     }
     if ($running -ne $desktop) {
         throw "$Operation would change the profile of $running, but $desktop is signed in to this session. Run it from $desktop's own PowerShell session, without 'Run as different user'."
@@ -90,8 +89,7 @@ function Test-TcpPort([string]$ComputerName, [int]$Port, [int]$TimeoutMs = 2000)
     }
 }
 
-function Get-HelpdeskADUser {
-    # Get-ADUser -Identity does not accept a UPN or DOMAIN\user, so resolve those forms first.
+function Resolve-HelpdeskADAccount {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$Identity,
@@ -99,15 +97,31 @@ function Get-HelpdeskADUser {
     )
 
     $value = $Identity.Trim()
-    if ($value -match '@') {
+    $query = @{ Properties = $Properties; ErrorAction = 'Stop' }
+    if ($value.Contains('\')) {
+        $parts = $value.Split('\')
+        if ($parts.Count -ne 2 -or -not $parts[0] -or -not $parts[1]) {
+            throw "Expected an AD identity in DOMAIN\user format."
+        }
+        $domain = Get-ADDomain -Identity $parts[0] -Server $parts[0] -ErrorAction Stop
+        if ($parts[0] -notin $domain.NetBIOSName, $domain.DNSRoot) {
+            throw "The directory returned for '$($parts[0])' belongs to '$($domain.DNSRoot)'."
+        }
+        $query.Server = $domain.DNSRoot
+        $query.Identity = $parts[1]
+    } elseif ($value -match '@') {
         $escaped = $value -replace "'", "''"
-        $users = @(Get-ADUser -Filter "UserPrincipalName -eq '$escaped'" -Properties $Properties -ErrorAction Stop)
-        if ($users.Count -eq 0) { throw "No AD user found with UPN '$value'." }
-        if ($users.Count -gt 1) { throw "More than one AD user has UPN '$value'." }
-        return $users[0]
+        $query.Filter = "UserPrincipalName -eq '$escaped'"
+    } else {
+        $query.Identity = $value
     }
-    if ($value -match '\\') { $value = $value.Split('\')[-1] }
-    Get-ADUser -Identity $value -Properties $Properties -ErrorAction Stop
+
+    $users = @(Get-ADUser @query)
+    if ($users.Count -eq 0) { throw "No AD user found for '$value'." }
+    if ($users.Count -gt 1) { throw "More than one AD user matched '$value'." }
+    $writeParameters = @{ Identity = $users[0]; ErrorAction = 'Stop' }
+    if ($query.ContainsKey('Server')) { $writeParameters.Server = $query.Server }
+    [pscustomobject]@{ User = $users[0]; WriteParameters = $writeParameters }
 }
 
 function Write-AuditLog {

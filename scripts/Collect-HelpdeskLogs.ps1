@@ -48,8 +48,8 @@ if (-not $OutputRoot) {
 
 $null = New-Item -Path $OutputRoot -ItemType Directory -Force -ErrorAction SilentlyContinue
 
-$timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$sessionName = "HelpdeskLogs_{0}_{1}" -f $env:COMPUTERNAME, $timestamp
+$collectionId = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), [guid]::NewGuid().ToString('N')
+$sessionName = "HelpdeskLogs_{0}_{1}" -f $env:COMPUTERNAME, $collectionId
 $sessionRoot = Join-Path $OutputRoot $sessionName
 
 Write-Verbose "Session folder: $sessionRoot"
@@ -70,20 +70,25 @@ systeminfo | Out-File -FilePath (Join-Path $systemDir 'systeminfo.txt') -Encodin
 $since = (Get-Date).AddHours(-[math]::Abs($Hours))
 Write-Verbose "Exporting event logs since $since..."
 
-try {
-    Get-EventLog -LogName System -After $since -ErrorAction Stop |
-        Export-Clixml -Path (Join-Path $systemDir 'SystemEvents.xml')
-}
-catch {
-    Write-Warning "Failed to export System event log: $($_.Exception.Message)"
+function Get-ChannelEvents([string]$LogName, [datetime]$StartTime) {
+    try {
+        Get-WinEvent -FilterHashtable @{ LogName = $LogName; StartTime = $StartTime } -ErrorAction Stop
+    } catch {
+        # An accessible channel with no matching events produces an empty export.
+        if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound,*') { throw }
+    }
 }
 
-try {
-    Get-EventLog -LogName Application -After $since -ErrorAction Stop |
-        Export-Clixml -Path (Join-Path $systemDir 'ApplicationEvents.xml')
-}
-catch {
-    Write-Warning "Failed to export Application event log: $($_.Exception.Message)"
+$eventFailures = @()
+foreach ($channel in 'System', 'Application') {
+    $eventFile = Join-Path $systemDir "${channel}Events.xml"
+    try {
+        Get-ChannelEvents -LogName $channel -StartTime $since |
+            Export-Clixml -LiteralPath $eventFile -ErrorAction Stop
+    } catch {
+        $eventFailures += "Failed to export $channel event log: $($_.Exception.Message)"
+        if (Test-Path -LiteralPath $eventFile) { Remove-Item -LiteralPath $eventFile -Force }
+    }
 }
 
 # --- Network info ---
@@ -131,20 +136,25 @@ if (Test-Path $teamsLog) {
 
 # --- Create ZIP ---
 $zipName = if ($TicketId) {
-    "HelpdeskLogs_{0}_{1}_{2}.zip" -f $TicketId, $env:COMPUTERNAME, $timestamp
+    "HelpdeskLogs_{0}_{1}_{2}.zip" -f $TicketId, $env:COMPUTERNAME, $collectionId
 }
 else {
-    "HelpdeskLogs_{0}_{1}.zip" -f $env:COMPUTERNAME, $timestamp
+    "HelpdeskLogs_{0}_{1}.zip" -f $env:COMPUTERNAME, $collectionId
+}
+
+if ($eventFailures.Count) {
+    $zipName = [IO.Path]::GetFileNameWithoutExtension($zipName) + '-partial.zip'
+    $eventFailures | Set-Content -LiteralPath (Join-Path $sessionRoot 'CollectionErrors.txt') -Encoding UTF8
 }
 
 $zipPath = Join-Path $OutputRoot $zipName
 
 Write-Verbose "Creating ZIP archive: $zipPath"
 
-if (Test-Path $zipPath) {
-    Remove-Item $zipPath -Force
-}
-
 Compress-Archive -Path (Join-Path $sessionRoot '*') -DestinationPath $zipPath -ErrorAction Stop
 
-Write-Host "Helpdesk logs collected: $zipPath" -ForegroundColor Green
+if ($eventFailures.Count) {
+    Write-Warning "Partial helpdesk bundle saved to $zipPath. $($eventFailures -join ' ')"
+} else {
+    Write-Host "Helpdesk logs collected: $zipPath" -ForegroundColor Green
+}

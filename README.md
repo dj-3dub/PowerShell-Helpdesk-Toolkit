@@ -28,7 +28,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
 > [!IMPORTANT]
 > **Run each option in the right session.**
 > - **System repairs** (spooler, network stack, Windows Update, Security log reads) need an **elevated** PowerShell.
-> - **User-profile repairs** (options 2, 3, 7, 9, 12) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They refuse to run under a different account, such as an admin account started with *Run as different user*.
+> - **User-profile repairs** (options 2, 3, 7, 9, 12) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user.
 
 ## What it covers
 
@@ -111,6 +111,12 @@ Fix the network first: a broken connection makes every later check fail. Then ru
 - **Repairs keep a way back.** The Outlook profile is exported to a `.reg` file before removal. OST files, browser profiles and `SoftwareDistribution` are renamed, not deleted.
 - **Shared hosts are respected.** Apps are closed only in the current Windows session, so other users on a Citrix/RDS server keep working.
 - **Preview first.** Run any repair script with `-WhatIf` to see what it would do.
+
+Options 19 and 20 accept a username, UPN or `DOMAIN\user`. For a qualified name, the lookup and subsequent changes use the specified domain. Verify the distinguished name in the confirmation prompt before proceeding. If option 20 resets the password and the next-logon setting fails, the report and audit identify the completed reset. Verify the setting and retry only that step.
+
+Option 6 exports System and Application events from the requested time window. If an event export fails, the ZIP name ends in `-partial.zip` and `CollectionErrors.txt` inside it identifies the affected channels.
+
+Option 11 omits BitLocker recovery passwords from console output. To include them in a CSV, explicitly select that option during export or run the script with both `-ExportCsv` and `-IncludeRecoveryKeys`. Restrict access to that CSV.
 
 ## Audit trail
 

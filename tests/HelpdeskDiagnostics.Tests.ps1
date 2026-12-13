@@ -99,14 +99,44 @@ Describe 'Helpdesk diagnostics and auditing' {
         $entries | Should -Match 'Menu option 1 failed.*fixture failure'
     }
 
+    It 'skips the recovery-key prompt when option 11 runs without a CSV export' {
+        $choices = [Collections.Generic.Queue[string]]::new()
+        $choices.Enqueue('11')
+        $choices.Enqueue('Q')
+        $prompts = [Collections.Generic.List[string]]::new()
+        function Read-Host($Prompt) {
+            $prompts.Add($Prompt)
+            if ($Prompt -eq 'Select an option') { return $choices.Dequeue() }
+            return 'N'
+        }
+        function Clear-Host {}
+        function Pause {}
+        function Get-Tpm {}
+        function Get-BitLockerVolume {}
+        & (Join-Path $scripts 'Invoke-HelpdeskToolkit.ps1')
+        $prompts | Should -Be @('Select an option','Export BitLocker report to CSV? (Y/N, default Y)','Select an option')
+        Get-Content $audit -Tail 1 | Should -Match 'Menu option 11 returned normally'
+    }
+
     It 'places the helpdesk bundle in the <destination> output directory' -ForEach @(
         @{ destination = 'default' }
         @{ destination = 'custom' }
+        @{ destination = 'denied' }
+        @{ destination = 'empty' }
     ) {
         function systeminfo { 'fixture' }
         function ipconfig { 'fixture' }
         function ping { 'fixture' }
-        function Get-EventLog {}
+        $queries = [Collections.Generic.List[hashtable]]::new()
+        function Get-WinEvent {
+            [CmdletBinding()] param($FilterHashtable)
+            $queries.Add($FilterHashtable)
+            if ($FilterHashtable.LogName -eq 'Application') {
+                if ($destination -eq 'denied') { throw 'channel access denied' }
+                if ($destination -eq 'empty') { Write-Error 'No matching events' -ErrorId 'NoMatchingEventsFound' }
+            }
+            [pscustomobject]@{ LogName = $FilterHashtable.LogName; Id = 123 }
+        }
         function Get-ItemProperty {}
         $originalAppData = $env:APPDATA
         $env:APPDATA = $TestDrive
@@ -117,8 +147,29 @@ Describe 'Helpdesk diagnostics and auditing' {
                 $expected = Join-Path $TestDrive 'ticket'
                 $options.OutputRoot = $expected
             }
-            & (Join-Path $scripts 'Collect-HelpdeskLogs.ps1') @options -TicketId $destination
-            Get-ChildItem $expected -Filter "HelpdeskLogs_${destination}_*.zip" | Should -Not -BeNullOrEmpty
+            $before = (Get-Date).AddHours(-2)
+            $messages = & (Join-Path $scripts 'Collect-HelpdeskLogs.ps1') @options -Hours 2 -TicketId $destination 3>&1
+            $queries.LogName | Should -Be @('System','Application')
+            foreach ($query in $queries) {
+                ($query.StartTime -ge $before -and $query.StartTime -le (Get-Date).AddHours(-2)) | Should -BeTrue
+            }
+            $zip = Get-ChildItem $expected -Filter "HelpdeskLogs_${destination}_*.zip"
+            $unpacked = Join-Path $TestDrive "unpacked-$destination"
+            Expand-Archive -LiteralPath $zip.FullName -DestinationPath $unpacked
+            (Import-Clixml (Join-Path $unpacked 'system/SystemEvents.xml')).LogName | Should -Be 'System'
+            $application = Join-Path $unpacked 'system/ApplicationEvents.xml'
+            $errorsFile = Join-Path $unpacked 'CollectionErrors.txt'
+            if ($destination -eq 'denied') {
+                $zip.Name | Should -BeLike '*-partial.zip'
+                Get-Content $errorsFile -Raw | Should -Match 'Application.*channel access denied'
+                "$messages" | Should -Match 'Partial helpdesk bundle saved'
+                Test-Path $application | Should -BeFalse
+            } else {
+                $zip.Name | Should -Not -BeLike '*-partial.zip'
+                Test-Path $errorsFile | Should -BeFalse
+                if ($destination -eq 'empty') { Import-Clixml $application | Should -BeNullOrEmpty }
+                else { (Import-Clixml $application).LogName | Should -Be 'Application' }
+            }
         } finally {
             $env:APPDATA = $originalAppData
         }

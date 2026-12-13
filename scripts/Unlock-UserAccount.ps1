@@ -7,7 +7,7 @@
     Includes confirmation prompt and writes a log entry.
 
 .PARAMETER Identity
-    samAccountName or UPN.
+    sAMAccountName, UPN or DOMAIN\user.
 
 .PARAMETER TicketId
     Optional ticket identifier used in log naming.
@@ -77,7 +77,9 @@ try {
 }
 
 try {
-    $u = Get-HelpdeskADUser -Identity $Identity -Properties LockedOut,Enabled
+    $target = Resolve-HelpdeskADAccount -Identity $Identity -Properties LockedOut,Enabled
+    $u = $target.User
+    $writeParameters = $target.WriteParameters
     LogLine ("Found: {0}, Enabled: {1}, LockedOut: {2}" -f $u.SamAccountName, $u.Enabled, $u.LockedOut)
 
     if (-not $u.Enabled) {
@@ -90,16 +92,16 @@ try {
         return
     }
 
-    $confirm = Read-Host "Unlock this account now? (Y/N)"
+    $confirm = Read-Host "Unlock $($u.DistinguishedName) now? (Y/N)"
     if ($confirm -notmatch '^[Yy]') {
         LogLine "Cancelled by operator."
         return
     }
 
-    if ($PSCmdlet.ShouldProcess($Identity, "Unlock-ADAccount")) {
-        Unlock-ADAccount -Identity $u -ErrorAction Stop
+    if ($PSCmdlet.ShouldProcess($u.DistinguishedName, "Unlock-ADAccount")) {
+        Unlock-ADAccount @writeParameters
         LogLine "Unlock successful."
-        Write-AuditLog -Severity INFO -Action "UnlockADAccount" -Message "Successfully unlocked Active Directory account for $Identity."
+        Write-AuditLog -Severity INFO -Action "UnlockADAccount" -Message "Successfully unlocked Active Directory account for $($u.DistinguishedName)."
     }
 } catch {
     LogLine ("Unlock failed: {0}" -f $_.Exception.Message)
