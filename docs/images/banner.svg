@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="250" viewBox="0 0 900 250" role="img" aria-labelledby="t d">
+<title id="t">PowerShell Helpdesk Toolkit</title>
+<desc id="d">38 menu options for Tier 2/3 helpdesk work: 8 network and VPN, 5 identity, 5 Microsoft 365, 8 endpoint health, 2 printing, and 10 evidence and log options.</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f2742"/><stop offset="1" stop-color="#0b1626"/></linearGradient>
+<radialGradient id="glow" cx=".12" cy="0" r=".7"><stop offset="0" stop-color="#2f7fd1" stop-opacity=".35"/><stop offset="1" stop-color="#2f7fd1" stop-opacity="0"/></radialGradient>
+</defs>
+<style>
+text{font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+.h{fill:#f2f5f9;font-size:15px;font-weight:600}
+.s{fill:#9fb2c8;font-size:12.5px}
+.n{font-size:26px;font-weight:700}
+.mono{font-family:"Cascadia Code",Consolas,"DejaVu Sans Mono",monospace}
+</style>
+<rect width="900" height="250" rx="14" fill="url(#bg)"/>
+<rect width="900" height="250" rx="14" fill="url(#glow)"/>
+<g transform="translate(30,30)">
+  <rect width="46" height="46" rx="9" fill="#012456" stroke="#3a96dd" stroke-opacity=".6"/>
+  <text x="11" y="31" class="mono" fill="#ffffff" font-size="20" font-weight="700">&gt;_</text>
+  <text x="62" y="21" fill="#ffffff" font-size="25" font-weight="700">PowerShell Helpdesk Toolkit</text>
+  <text x="62" y="43" fill="#9fb2c8" font-size="14">One menu for Tier 2/3 diagnostics and audited repairs on Windows endpoints</text>
+</g>
+<text x="870" y="51" text-anchor="end" class="mono" fill="#7fb3e6" font-size="13">38 options</text>
+<g transform="translate(30,112)">
+  <rect width="270" height="58" rx="10" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".10"/>
+  <rect x="0" y="12" width="4" height="34" rx="2" fill="#3a96dd"/>
+  <text x="18" y="25" class="h">Network &amp; VPN</text>
+  <text x="18" y="44" class="s">DNS · proxy · Wi-Fi · Citrix</text>
+  <text x="254" y="36" class="n" fill="#3a96dd" text-anchor="end">8</text>
+</g><g transform="translate(315,112)">
+  <rect width="270" height="58" rx="10" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".10"/>
+  <rect x="0" y="12" width="4" height="34" rx="2" fill="#b4a0ff"/>
+  <text x="18" y="25" class="h">Identity</text>
+  <text x="18" y="44" class="s">AD unlock · lockouts · Entra</text>
+  <text x="254" y="36" class="n" fill="#b4a0ff" text-anchor="end">5</text>
+</g><g transform="translate(600,112)">
+  <rect width="270" height="58" rx="10" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".10"/>
+  <rect x="0" y="12" width="4" height="34" rx="2" fill="#f0a35e"/>
+  <text x="18" y="25" class="h">Microsoft 365</text>
+  <text x="18" y="44" class="s">Teams · Outlook · OneDrive</text>
+  <text x="254" y="36" class="n" fill="#f0a35e" text-anchor="end">5</text>
+</g><g transform="translate(30,182)">
+  <rect width="270" height="58" rx="10" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".10"/>
+  <rect x="0" y="12" width="4" height="34" rx="2" fill="#4cc38a"/>
+  <text x="18" y="25" class="h">Endpoint health</text>
+  <text x="18" y="44" class="s">Updates · Intune · BitLocker</text>
+  <text x="254" y="36" class="n" fill="#4cc38a" text-anchor="end">8</text>
+</g><g transform="translate(315,182)">
+  <rect width="270" height="58" rx="10" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".10"/>
+  <rect x="0" y="12" width="4" height="34" rx="2" fill="#e5c07b"/>
+  <text x="18" y="25" class="h">Printing</text>
+  <text x="18" y="44" class="s">Spooler · queues · drivers</text>
+  <text x="254" y="36" class="n" fill="#e5c07b" text-anchor="end">2</text>
+</g><g transform="translate(600,182)">
+  <rect width="270" height="58" rx="10" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".10"/>
+  <rect x="0" y="12" width="4" height="34" rx="2" fill="#7fd1d8"/>
+  <text x="18" y="25" class="h">Evidence &amp; logs</text>
+  <text x="18" y="44" class="s">ZIP bundles · report viewers</text>
+  <text x="254" y="36" class="n" fill="#7fd1d8" text-anchor="end">10</text>
+</g>
+</svg>

@@ -66,7 +66,7 @@ function Invoke-RepairWindowsUpdate {
     $kb = Read-Host "KB number (optional, blank for all recent installations)"
     if ($kb) { $params.KB = $kb.Trim() }
     & (Join-Path $scriptDir 'Test-WindowsUpdateHealth.ps1') @params
-    $answer = Read-Host "Reset Windows Update components now? This stops services and clears SoftwareDistribution. (Y/N, default N)"
+    $answer = Read-Host "Reset Windows Update components now? This stops update services and renames SoftwareDistribution. (Y/N, default N)"
     if ($answer -in 'Y','Yes') {
         & (Join-Path $scriptDir 'Repair-WindowsUpdate.ps1') -Verbose
     }
