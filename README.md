@@ -5,6 +5,7 @@
 <p align="center">
   <img alt="PowerShell 5.1 and 7+" src="https://img.shields.io/badge/PowerShell-5.1%20%7C%207%2B-5391FE?logo=powershell&logoColor=white">
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
+  <a href="https://github.com/dj-3dub/PowerShell-Helpdesk-Toolkit/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/dj-3dub/PowerShell-Helpdesk-Toolkit/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Tested with Pester 5" src="https://img.shields.io/badge/tested%20with-Pester%205-4cc38a">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey">
 </p>
@@ -237,6 +238,8 @@ Invoke-Pester ./tests
 ```
 
 Needs Pester 5. The tests run in temporary folders with simulated Windows, AD and Exchange commands, so they also run on Linux. On PowerShell 7, a syntax check also uses PSScriptAnalyzer.
+
+GitHub Actions runs the tests and PSScriptAnalyzer on every push to `main` and every pull request (`.github/workflows/ci.yml`). Analyzer errors fail the build; warnings are listed on the run without failing it.
 
 ## Author
 
