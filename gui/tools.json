@@ -1,0 +1,51 @@
+{
+  "categories": [
+    {"name": "Network & VPN", "accent": "Network"},
+    {"name": "Endpoint health", "accent": "Endpoint"},
+    {"name": "Microsoft 365", "accent": "M365"},
+    {"name": "Printing", "accent": "Printing"},
+    {"name": "Evidence", "accent": "Evidence"},
+    {"name": "Check an account", "accent": "Identity"},
+    {"name": "Change an account", "accent": "Identity"}
+  ],
+  "presets": [
+    {"name": "VPN or network", "options": [37, 10, 35, 16]},
+    {"name": "Sign-in prompts", "options": [33, 37]},
+    {"name": "Slow PC", "options": [39, 23, 27, 14]},
+    {"name": "Failed updates", "options": [5, 39]},
+    {"name": "Printing", "options": [31]},
+    {"name": "Something changed", "options": [25, 27]}
+  ],
+  "tools": [
+    {"option": 37, "name": "Citrix and Microsoft 365 reachability", "description": "A good first check on most tickets.", "tab": "Diagnose", "category": "Network & VPN", "needs": "", "changes": ""},
+    {"option": 10, "name": "VPN connection", "description": "Checks the tunnel, routes and reachability.", "tab": "Diagnose", "category": "Network & VPN", "needs": "", "changes": ""},
+    {"option": 35, "name": "Internal DNS", "description": "For when the VPN is up but nothing resolves.", "tab": "Diagnose", "category": "Network & VPN", "needs": "", "changes": ""},
+    {"option": 16, "name": "Proxy settings", "description": "WinINET, WinHTTP, PAC and WPAD.", "tab": "Diagnose", "category": "Network & VPN", "needs": "", "changes": ""},
+    {"option": 14, "name": "Slow or unstable network", "description": "Latency, packet loss and adapter health.", "tab": "Diagnose", "category": "Network & VPN", "needs": "", "changes": ""},
+    {"option": 22, "name": "Wi-Fi", "description": "Signal, drops and the Windows WLAN report.", "tab": "Diagnose", "category": "Network & VPN", "needs": "admin", "changes": ""},
+    {"option": 29, "name": "File shares and mapped drives", "description": "SMB access, sign-in and drive mappings.", "tab": "Diagnose", "category": "Network & VPN", "needs": "", "changes": ""},
+    {"option": 13, "name": "Quick health check", "description": "A general look before deeper work.", "tab": "Diagnose", "category": "Endpoint health", "needs": "", "changes": ""},
+    {"option": 39, "name": "Low space on C:", "description": "Ranks the usual places that fill the drive.", "tab": "Diagnose", "category": "Endpoint health", "needs": "", "changes": ""},
+    {"option": 5, "name": "Windows Update", "description": "Shows failed updates, then offers a reset.", "tab": "Diagnose", "category": "Endpoint health", "needs": "admin", "changes": ""},
+    {"option": 23, "name": "Slow sign-in and Group Policy", "description": "Logon timing and policy processing.", "tab": "Diagnose", "category": "Endpoint health", "needs": "", "changes": ""},
+    {"option": 25, "name": "What changed recently?", "description": "Recent updates, installs and system events.", "tab": "Diagnose", "category": "Endpoint health", "needs": "", "changes": ""},
+    {"option": 27, "name": "Startup changes", "description": "Scheduled tasks, startup entries and services.", "tab": "Diagnose", "category": "Endpoint health", "needs": "", "changes": ""},
+    {"option": 11, "name": "BitLocker", "description": "Encryption and protection status.", "tab": "Diagnose", "category": "Endpoint health", "needs": "admin", "changes": ""},
+    {"option": 38, "name": "Intune apps and Autopilot", "description": "Failed app installs and stalled setups.", "tab": "Diagnose", "category": "Endpoint health", "needs": "", "changes": ""},
+    {"option": 33, "name": "Repeated sign-in prompts", "description": "Entra join, tokens and Windows Hello.", "tab": "Diagnose", "category": "Microsoft 365", "needs": "user", "changes": ""},
+    {"option": 8, "name": "Mailbox size and retention", "description": "Needs an Exchange connection.", "tab": "Diagnose", "category": "Microsoft 365", "needs": "", "changes": ""},
+    {"option": 31, "name": "Printers and queues", "description": "Spooler, ports, drivers and events.", "tab": "Diagnose", "category": "Printing", "needs": "", "changes": ""},
+    {"option": 6, "name": "Collect logs for escalation", "description": "Bundles event logs into one ZIP.", "tab": "Diagnose", "category": "Evidence", "needs": "", "changes": ""},
+    {"option": 2, "name": "Clear Teams cache", "description": "Closes Teams and clears its cache.", "tab": "Repair", "category": "Microsoft 365", "needs": "user", "changes": "Closes Teams and deletes its cache."},
+    {"option": 9, "name": "Repair OneDrive sync", "description": "Restarts or resets the OneDrive client.", "tab": "Repair", "category": "Microsoft 365", "needs": "user", "changes": "Restarts or resets OneDrive."},
+    {"option": 12, "name": "Rebuild Outlook data file", "description": "Renames the OST so Outlook downloads it again.", "tab": "Repair", "category": "Microsoft 365", "needs": "user", "changes": "Closes Outlook and renames its OST files."},
+    {"option": 3, "name": "Reset Outlook profile", "description": "Backs up the profile, then removes it.", "tab": "Repair", "category": "Microsoft 365", "needs": "user", "changes": "Closes Outlook, backs up its profile and removes it."},
+    {"option": 7, "name": "Reset Chrome or Edge", "description": "Clears the cache or starts a fresh profile.", "tab": "Repair", "category": "Endpoint health", "needs": "user", "changes": "Closes the browser, then clears its cache or resets its profile."},
+    {"option": 4, "name": "Reset network stack", "description": "DNS, Winsock and TCP/IP. Drops the connection.", "tab": "Repair", "category": "Network & VPN", "needs": "admin", "changes": "Resets TCP/IP and briefly drops the network, including remote sessions."},
+    {"option": 1, "name": "Clear the print queue", "description": "Restarts the spooler and deletes stuck jobs.", "tab": "Repair", "category": "Printing", "needs": "admin", "changes": "Deletes every waiting print job and restarts the spooler."},
+    {"option": 18, "name": "Why can't they sign in?", "description": "Locked, disabled or expired accounts.", "tab": "Accounts", "category": "Check an account", "needs": "", "changes": ""},
+    {"option": 21, "name": "Find what is locking the account", "description": "Best run on a domain controller.", "tab": "Accounts", "category": "Check an account", "needs": "admin", "changes": ""},
+    {"option": 19, "name": "Unlock account", "description": "Unlocks one Active Directory account.", "tab": "Accounts", "category": "Change an account", "needs": "", "changes": "Unlocks an Active Directory account."},
+    {"option": 20, "name": "Reset password", "description": "Sets a temporary Active Directory password.", "tab": "Accounts", "category": "Change an account", "needs": "", "changes": "Resets an Active Directory password."}
+  ]
+}

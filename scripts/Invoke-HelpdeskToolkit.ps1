@@ -10,12 +10,25 @@
       - Some tasks (Security log reads, repair operations) may require "Run as Administrator".
       - Logs are written under: out\HelpdeskLogs
 
+.PARAMETER Option
+    Run these menu options in order, then stop, instead of showing the menu.
+    Separate several with commas. Start-HelpdeskWindow.ps1 uses this.
+
+.PARAMETER TicketId
+    Ticket ID to use wherever an option would ask for one.
+
 .EXAMPLE
     .\Invoke-HelpdeskToolkit.ps1
+
+.EXAMPLE
+    .\Invoke-HelpdeskToolkit.ps1 -Option '14,16' -TicketId INC12345
 #>
 
 [CmdletBinding()]
-param()
+param(
+    [ValidatePattern('\A[0-9]{1,2}(,[0-9]{1,2})*\z')][string]$Option,
+    [ValidatePattern('\A[A-Za-z0-9_-]{1,64}\z')][string]$TicketId
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -23,6 +36,15 @@ $ErrorActionPreference = 'Stop'
 # Resolve the folder that contains the helpdesk scripts
 $scriptDir = Split-Path -Path $MyInvocation.MyCommand.Path -Parent
 . (Join-Path $scriptDir 'Common.ps1')
+$presetTicketId = $TicketId
+
+function Read-TicketId([string]$Prompt = 'Ticket ID (optional)') {
+    if ($presetTicketId) {
+        Write-Host "Ticket ID: $presetTicketId"
+        return $presetTicketId
+    }
+    Read-Host $Prompt
+}
 
 function Invoke-ResetPrinter {
     $script = Join-Path $scriptDir 'Reset-PrinterSubsystem.ps1'
@@ -68,7 +90,7 @@ function Invoke-RepairNetwork {
 
 function Invoke-RepairWindowsUpdate {
     $params = @{}
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     if ($ticket) { $params.TicketId = $ticket.Trim() }
     $kb = Read-Host "KB number (optional, blank for all recent installations)"
     if ($kb) { $params.KB = $kb.Trim() }
@@ -83,7 +105,7 @@ function Invoke-CollectHelpdeskLogs {
     $script = Join-Path $scriptDir 'Collect-HelpdeskLogs.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket = Read-Host "Enter Ticket ID (optional, press Enter to skip)"
+    $ticket = Read-TicketId "Enter Ticket ID (optional, press Enter to skip)"
     $hoursInput = Read-Host "How many hours of event logs to collect? (default 24)"
     $hours = 24
     if ($hoursInput -match '^\d+$') { $hours = [int]$hoursInput }
@@ -130,6 +152,12 @@ function Invoke-MailboxCapacityCheck {
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     Write-Host "NOTE: You must be connected to Exchange (Exchange Online or EMS) before running this option." -ForegroundColor Yellow
+    # -Option runs in its own console, which cannot see a connection made in another one.
+    if ($Option -and -not (Get-Command Get-Mailbox -ErrorAction SilentlyContinue) -and
+        (Get-Command Connect-ExchangeOnline -ErrorAction SilentlyContinue)) {
+        $connect = Read-Host "Connect to Exchange Online now? (Y/N, default Y)"
+        if ($connect -notmatch '^[Nn]') { Connect-ExchangeOnline -ShowBanner:$false }
+    }
     $scope = Read-Host "Check Single mailbox (S) or All mailboxes (A)? (default S)"
     if ([string]::IsNullOrWhiteSpace($scope)) { $scope = 'S' }
 
@@ -272,7 +300,7 @@ function Invoke-NetworkPerformance {
     $script = Join-Path $scriptDir 'Test-NetworkPerformance.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     $remedAns = Read-Host "Run safe remediation (DNS flush) if suggested? (Y/N, default N)"
 
     $params = @{ Verbose = $true }
@@ -349,7 +377,7 @@ function Invoke-ProxyDiagnostics {
     $script = Join-Path $scriptDir 'Test-ProxyConfiguration.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     $remedAns = Read-Host "Offer remediation after the checks (flush DNS, restart the WPAD service, and a WinHTTP proxy reset that asks first)? (Y/N, default N)"
 
     $params = @{ Verbose = $true }
@@ -370,7 +398,7 @@ function Invoke-IdentitySignInHealth {
     $user = Read-Host "Enter username or UPN (default current user)"
     if ([string]::IsNullOrWhiteSpace($user)) { $user = $env:USERNAME }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
 
     $params = @{ Identity = $user; Verbose = $true }
     if (-not [string]::IsNullOrWhiteSpace($ticket)) { $params.TicketId = $ticket }
@@ -385,7 +413,7 @@ function Invoke-UnlockAdAccount {
     $user = Read-Host "Enter AD username, UPN or DOMAIN\user to unlock"
     if ([string]::IsNullOrWhiteSpace($user)) { throw [OperationCanceledException]::new("Cancelled by operator.") }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
 
     $params = @{ Identity = $user; Verbose = $true }
     if (-not [string]::IsNullOrWhiteSpace($ticket)) { $params.TicketId = $ticket }
@@ -400,7 +428,7 @@ function Invoke-ForceAdPasswordReset {
     $user = Read-Host "Enter AD username, UPN or DOMAIN\user to reset password"
     if ([string]::IsNullOrWhiteSpace($user)) { throw [OperationCanceledException]::new("Cancelled by operator.") }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
 
     $params = @{ Identity = $user; Verbose = $true }
     if (-not [string]::IsNullOrWhiteSpace($ticket)) { $params.TicketId = $ticket }
@@ -419,7 +447,7 @@ function Invoke-FindLockoutSource {
     $hours = 24
     if ($hoursInput -match '^\d+$') { $hours = [int]$hoursInput }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
 
     $params = @{ Identity = $user; Hours = $hours; Verbose = $true }
     if (-not [string]::IsNullOrWhiteSpace($ticket)) { $params.TicketId = $ticket }
@@ -433,7 +461,7 @@ function Invoke-WiFiDiagnostics {
     $script = Join-Path $scriptDir 'Collect-WiFiDiagnostics.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     $wlanAns = Read-Host "Include Windows WLAN report (HTML)? (Y/N, default Y)"
     $includeWlan = $true
     if ($wlanAns -match '^[Nn]') { $includeWlan = $false }
@@ -454,7 +482,7 @@ function Invoke-LogonGpoDiagnostics {
     $script = Join-Path $scriptDir 'Test-LogonGpoPerformance.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     $hoursInput = Read-Host "Look back how many hours? (default 24)"
     $hours = 24
     if ($hoursInput -match '^\d+$') { $hours = [int]$hoursInput }
@@ -485,7 +513,7 @@ function Invoke-EndpointDelta {
     $script = Join-Path $scriptDir 'Get-EndpointDelta.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     $hoursInput = Read-Host "Look back how many hours? (default 24)"
     $hours = 24
     if ($hoursInput -match '^\d+$') { $hours = [int]$hoursInput }
@@ -509,7 +537,7 @@ function Invoke-StartupDelta {
     $script = Join-Path $scriptDir 'Get-StartupDelta.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     $hoursInput = Read-Host "Look back how many hours? (default 24)"
     $hours = 24
     if ($hoursInput -match '^\d+$') { $hours = [int]$hoursInput }
@@ -534,7 +562,7 @@ function Invoke-FileShareDiagnostics {
     $script = Join-Path $scriptDir 'Test-FileShareAndMappedDrives.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     $servers = Read-Host "File server(s) to test (comma-separated, optional)"
     $shares  = Read-Host "Share path(s) to test (comma-separated UNC, optional)"
 
@@ -566,7 +594,7 @@ function Invoke-PrintDiagnostics {
     $script = Join-Path $scriptDir 'Test-PrintDiagnostics.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket  = Read-Host "Ticket ID (optional)"
+    $ticket  = Read-TicketId
     $printer = Read-Host "Filter by printer name (optional substring)"
     $targets = Read-Host "Test targets (printer IPs/print servers, comma-separated, optional)"
     $zipAns  = Read-Host "Create ZIP bundle of artifacts? (Y/N, default Y)"
@@ -593,7 +621,7 @@ function Invoke-OutlookAuthDiagnostics {
     $script = Join-Path $scriptDir 'Test-OutlookAuthPrompts.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     $tenant = Read-Host "Tenant hint (optional, e.g. contoso.com)"
     $affected = Read-Host "Affected user's DOMAIN\user or UPN (optional for device-only triage)"
     $cmdkey = Read-Host "Include cmdkey /list output? (Y/N, default N) (Review before sharing!)"
@@ -615,7 +643,7 @@ function Invoke-InternalDnsDiagnostics {
     $script = Join-Path $scriptDir 'Test-InternalDnsResolution.ps1'
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     $names  = Read-Host "Internal names to test (comma-separated, e.g. fileserver01,intranet.contoso.com)"
     $dns    = Read-Host "DNS servers to query directly (comma-separated, optional)"
     $remed  = Read-Host "Run safe remediation (flush DNS cache) if suggested? (Y/N, default N)"
@@ -645,7 +673,7 @@ function Invoke-CitrixM365Diagnostics {
     if (-not (Test-Path $script)) { throw "Missing: $script" }
 
     $gateway = Read-Host "Enter Citrix Gateway/VPN host to test (optional)"
-    $ticket  = Read-Host "Enter Ticket ID (optional)"
+    $ticket  = Read-TicketId "Enter Ticket ID (optional)"
 
     $params = @{ Verbose = $true }
     if (-not [string]::IsNullOrWhiteSpace($gateway)) { $params.CitrixGateway = $gateway }
@@ -671,13 +699,13 @@ function Invoke-IntuneDiagnostics {
     if ($when) {
         $params.IncidentTime = [datetime]::ParseExact($when, 'yyyy-MM-dd HH:mm', [cultureinfo]::InvariantCulture)
     }
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     if ($ticket) { $params.TicketId = $ticket }
     & (Join-Path $scriptDir 'Test-IntuneDeployment.ps1') @params
 }
 
 function Invoke-CDriveSpace {
-    $ticket = Read-Host "Ticket ID (optional)"
+    $ticket = Read-TicketId
     $params = @{}
     if ($ticket) { $params.TicketId = $ticket.Trim() }
     & (Join-Path $scriptDir 'Test-CDriveSpace.ps1') @params
@@ -774,6 +802,37 @@ $menuActions = @{
     '39' = 'Invoke-CDriveSpace'
 }
 
+function Invoke-MenuOption([string]$Choice) {
+    $action = $menuActions[$Choice]
+    Write-AuditLog -Severity INFO -Action $action -Message "Started menu option $Choice."
+    try {
+        & $action
+        Write-AuditLog -Severity INFO -Action $action -Message "Menu option $Choice returned normally."
+    } catch [OperationCanceledException] {
+        Write-AuditLog -Severity WARNING -Action $action -Message "Menu option $Choice cancelled." -Details $_.Exception.Message
+    } catch {
+        Write-AuditLog -Severity ERROR -Action $action -Message "Menu option $Choice failed." -Details $_.Exception.Message -ErrorAction Continue
+        Write-Warning $_.Exception.Message
+    }
+}
+
+if ($Option) {
+    $choices = @($Option.Split(','))
+    $unknown = @($choices | Where-Object { -not $menuActions.ContainsKey($_) })
+    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-39." }
+    $position = 0
+    foreach ($choice in $choices) {
+        $position++
+        Write-Host ""
+        Write-Host "=== Option $choice ($position of $($choices.Count)) ===" -ForegroundColor Cyan
+        Invoke-MenuOption $choice
+    }
+    Write-Host ""
+    Write-Host "Finished. Reports are in $(Get-HelpdeskLogDirectory)" -ForegroundColor Green
+    Pause
+    return
+}
+
 do {
     Show-Menu
     $choice = Read-Host "Select an option"
@@ -783,17 +842,7 @@ do {
     }
 
     if ($menuActions.ContainsKey($choice)) {
-        $action = $menuActions[$choice]
-        Write-AuditLog -Severity INFO -Action $action -Message "Started menu option $choice."
-        try {
-            & $action
-            Write-AuditLog -Severity INFO -Action $action -Message "Menu option $choice returned normally."
-        } catch [OperationCanceledException] {
-            Write-AuditLog -Severity WARNING -Action $action -Message "Menu option $choice cancelled." -Details $_.Exception.Message
-        } catch {
-            Write-AuditLog -Severity ERROR -Action $action -Message "Menu option $choice failed." -Details $_.Exception.Message -ErrorAction Continue
-            Write-Warning $_.Exception.Message
-        }
+        Invoke-MenuOption $choice
     } else {
         Write-Host "Invalid selection. Choose 1-39 or Q." -ForegroundColor Yellow
     }
