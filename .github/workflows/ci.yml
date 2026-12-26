@@ -41,10 +41,13 @@ jobs:
         shell: pwsh
         run: |
           # Write-Host is intended: this is an interactive console tool.
-          $findings = Invoke-ScriptAnalyzer -Path ./scripts -Recurse -Severity Error, Warning -ExcludeRule PSAvoidUsingWriteHost
+          $findings = @('./scripts', './gui', './Start-HelpdeskWindow.ps1' | ForEach-Object {
+            Invoke-ScriptAnalyzer -Path $_ -Recurse -Severity Error, Warning -ExcludeRule PSAvoidUsingWriteHost
+          })
           foreach ($f in $findings) {
             $level = if ($f.Severity -eq 'Error') { 'error' } else { 'warning' }
-            Write-Output "::${level} file=scripts/$($f.ScriptName),line=$($f.Line)::$($f.RuleName): $($f.Message)"
+            $file = [IO.Path]::GetRelativePath($PWD.Path, $f.ScriptPath)
+            Write-Output "::${level} file=$file,line=$($f.Line)::$($f.RuleName): $($f.Message)"
           }
           $errors = @($findings | Where-Object Severity -eq 'Error')
           "{0} error(s), {1} warning(s)" -f $errors.Count, ($findings.Count - $errors.Count)
