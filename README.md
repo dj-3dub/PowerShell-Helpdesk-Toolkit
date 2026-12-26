@@ -26,6 +26,16 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
 .\scripts\Invoke-HelpdeskToolkit.ps1
 ```
 
+### Prefer a window?
+
+```powershell
+.\Start-HelpdeskWindow.ps1
+```
+
+Pick a ticket type or tick the tools you want, add a ticket ID once, and select **Run**. The tools open in a PowerShell console and behave exactly as they do in the menu, with the same prompts, safety checks and audit log. Tools marked **Admin** ask for elevation in their own console, so open the window from the affected user's normal session. The **Reports** tab lists saved reports.
+
+To run menu options directly: `.\scripts\Invoke-HelpdeskToolkit.ps1 -Option '37,10' -TicketId INC123`
+
 > [!IMPORTANT]
 > **Run each option in the right session.**
 > - **System repairs** (spooler, network stack, Windows Update, Security log reads) need an **elevated** PowerShell.
@@ -216,6 +226,8 @@ Searches the Security log for lockout (4740) and failed-logon (4625) events for 
 <summary><b>Project layout and known limitations</b></summary>
 
 ```text
+Start-HelpdeskWindow.ps1       Desktop window
+gui/                           Window layout, colors, tool list and presets
 scripts/
   Invoke-HelpdeskToolkit.ps1   Interactive menu
   Common.ps1                   Audit logging, paths and shared helpers
@@ -240,6 +252,10 @@ Invoke-Pester ./tests
 Needs Pester 5. The tests run in temporary folders with simulated Windows, AD and Exchange commands, so they also run on Linux. On PowerShell 7, a syntax check also uses PSScriptAnalyzer.
 
 GitHub Actions runs the tests and PSScriptAnalyzer on every push to `main` and every pull request (`.github/workflows/ci.yml`). Analyzer errors fail the build; warnings are listed on the run without failing it.
+
+## Credits
+
+The window's tabbed, pick-and-run layout was inspired by [WinUtil](https://github.com/ChrisTitusTech/winutil) by Chris Titus Tech. No WinUtil code or artwork is used.
 
 ## Author
 

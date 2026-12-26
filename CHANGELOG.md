@@ -7,6 +7,8 @@ Changes marked **Behaviour change** may affect scripts or habits that relied on 
 ## Unreleased
 
 ### Added
+- **Desktop window.** `Start-HelpdeskWindow.ps1` adds tabs, search, ticket presets, light and dark themes and a report list on top of the existing menu options.
+- `Invoke-HelpdeskToolkit.ps1 -Option '14,16' -TicketId INC123` runs menu options in order without showing the menu.
 - `LICENSE` file (MIT), matching the licence stated in the README.
 
 ### Changed

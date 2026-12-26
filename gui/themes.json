@@ -1,0 +1,40 @@
+{
+  "Dark": {
+    "WindowBg": "#0B1626",
+    "HeaderBg": "#0F2742",
+    "CardBg": "#132238",
+    "CardHover": "#1A2F4C",
+    "CardOn": "#173A5E",
+    "Line": "#2A3F5C",
+    "Text": "#F2F5F9",
+    "Muted": "#9FB2C8",
+    "Accent": "#3A96DD",
+    "OnAccent": "#06121F",
+    "Warn": "#F0A35E",
+    "Network": "#3A96DD",
+    "Identity": "#B4A0FF",
+    "M365": "#F0A35E",
+    "Endpoint": "#4CC38A",
+    "Printing": "#E5C07B",
+    "Evidence": "#7FD1D8"
+  },
+  "Light": {
+    "WindowBg": "#F3F6FA",
+    "HeaderBg": "#E3EBF5",
+    "CardBg": "#FFFFFF",
+    "CardHover": "#EDF4FB",
+    "CardOn": "#DCEBFA",
+    "Line": "#C3D0E0",
+    "Text": "#12233A",
+    "Muted": "#4C6078",
+    "Accent": "#0B66B0",
+    "OnAccent": "#FFFFFF",
+    "Warn": "#9A4B00",
+    "Network": "#0B66B0",
+    "Identity": "#6345C4",
+    "M365": "#9A4B00",
+    "Endpoint": "#19734A",
+    "Printing": "#7A5A00",
+    "Evidence": "#0F6B74"
+  }
+}
