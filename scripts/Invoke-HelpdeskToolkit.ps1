@@ -807,6 +807,30 @@ function Invoke-RepairOffice {
     & $script @params
 }
 
+function Invoke-RepairStartAndSearch {
+    $params = @{}
+    $ticket = Read-TicketId
+    if ($ticket) { $params.TicketId = $ticket.Trim() }
+    $script = Join-Path $scriptDir 'Repair-StartAndSearch.ps1'
+    & $script @params -Hours (Read-LookbackHours 168)
+    Write-Host "E = restart Explorer, the taskbar and the Start menu"
+    Write-Host "S = restart the Windows Search service (needs an elevated PowerShell)"
+    Write-Host "R = open Indexing Options to rebuild the search index"
+    $answer = "$(Read-Host 'Repair now? (E, S, R or N, default N)')".Trim()
+    if ($answer -eq 'E') {
+        Write-Host "Open File Explorer windows will close, and file copies in progress will stop. Other apps stay open." -ForegroundColor Yellow
+        $confirm = Read-Host "Continue? (Y/N, default N)"
+        if ($confirm -notmatch '^[Yy]') {
+            throw [OperationCanceledException]::new("Cancelled by operator.")
+        }
+        & $script @params -Repair Explorer
+    } elseif ($answer -eq 'S') {
+        & $script @params -Repair Search
+    } elseif ($answer -eq 'R') {
+        & $script @params -Repair Rebuild
+    }
+}
+
 function Show-Menu {
     Clear-Host
     Write-Host "==========================================" -ForegroundColor Cyan
@@ -865,6 +889,7 @@ function Show-Menu {
     Write-Host "50)  Ticket summary to paste into a ticket"
     Write-Host "51)  Check Microsoft Office and optionally repair it"
     Write-Host "52)  Antivirus and firewall status"
+    Write-Host "53)  Start menu, taskbar and search check and repair"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -922,6 +947,7 @@ $menuActions = @{
     '50' = 'Invoke-TicketSummary'
     '51' = 'Invoke-RepairOffice'
     '52' = 'Invoke-SecurityStatus'
+    '53' = 'Invoke-RepairStartAndSearch'
 }
 
 function Invoke-MenuOption([string]$Choice) {
@@ -941,7 +967,7 @@ function Invoke-MenuOption([string]$Choice) {
 if ($Option) {
     $choices = @($Option.Split(','))
     $unknown = @($choices | Where-Object { -not $menuActions.ContainsKey($_) })
-    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-52." }
+    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-53." }
     $position = 0
     foreach ($choice in $choices) {
         $position++
@@ -966,7 +992,7 @@ do {
     if ($menuActions.ContainsKey($choice)) {
         Invoke-MenuOption $choice
     } else {
-        Write-Host "Invalid selection. Choose 1-52 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-53 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)
