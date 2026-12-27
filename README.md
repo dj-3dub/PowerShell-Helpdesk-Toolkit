@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 46 menu options across network and VPN, identity, Microsoft 365, endpoint health, printing, and evidence collection" width="900">
+  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 46 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
 </p>
 
 <p align="center">
@@ -10,11 +10,11 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
 </p>
 
-A menu-driven PowerShell toolkit for Tier 2/3 desktop support. Pick a ticket type, answer a couple of prompts, and get a timestamped report in `out\HelpdeskLogs`. Every menu action is written to an audit log, and repairs keep a way back wherever user data is involved.
+A PowerShell toolkit for Tier 2/3 desktop support, with a desktop window and a text menu. Pick the kind of ticket, enter the ticket ID once, and get timestamped reports you can attach to it. Every tool is recorded in an audit log, and repairs keep a way back wherever user data is involved.
 
 <p align="center">
-  <img src="docs/images/demo.svg" alt="Animated terminal: an analyst runs option 5, enters ticket INC10442 and KB5034441, and gets a Windows Update report showing the install failed with HRESULT 0x80070643" width="900">
-  <br><sub>Option 5 triaging a failed Windows Update. Sample data.</sub>
+  <img src="docs/images/window.svg" alt="Animated window: an analyst selects the Camera or headset ticket type, enters ticket INC10442 and selects Run. A console opens and reports that microphone access is off for desktop apps, with the setting to change." width="900">
+  <br><sub>"Teams can't hear me", from ticket to cause. Illustration with sample data.</sub>
 </p>
 
 ## Quick start
@@ -23,23 +23,37 @@ A menu-driven PowerShell toolkit for Tier 2/3 desktop support. Pick a ticket typ
 git clone https://github.com/dj-3dub/PowerShell-Helpdesk-Toolkit.git
 cd PowerShell-Helpdesk-Toolkit
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
-.\scripts\Invoke-HelpdeskToolkit.ps1
 ```
 
-### Prefer a window?
+Then start it whichever way suits the job. All three run the same tools, with the same prompts, safety checks and audit log.
 
-```powershell
-.\Start-HelpdeskWindow.ps1
-```
+| Start with | Command |
+|---|---|
+| **The window** | `.\Start-HelpdeskWindow.ps1` |
+| **The text menu** | `.\scripts\Invoke-HelpdeskToolkit.ps1` |
+| **Specific tools** | `.\scripts\Invoke-HelpdeskToolkit.ps1 -Option '37,10' -TicketId INC123` |
 
-Pick a ticket type or tick the tools you want, add a ticket ID once, and select **Run**. The tools open in a PowerShell console and behave exactly as they do in the menu, with the same prompts, safety checks and audit log. Tools marked **Admin** ask for elevation in their own console, so open the window from the affected user's normal session. The **Reports** tab lists saved reports.
+### The window
 
-To run menu options directly: `.\scripts\Invoke-HelpdeskToolkit.ps1 -Option '37,10' -TicketId INC123`
+1. **Pick tools.** Choose a ticket type such as **Slow PC** or **Dock or monitor**, or tick tools yourself. Search with Ctrl+F.
+2. **Enter a ticket ID** (optional). It's added to the reports of every tool that accepts one.
+3. **Select Run.** The tools open in a PowerShell console, where you answer any questions.
+
+Tools that change something are listed for you to confirm first. Tools marked **Admin** ask for permission and open in their own console, so start the window from the affected user's normal session. The **Reports** tab lists saved reports.
+
+### The text menu
+
+For when you're already in a console, or prefer the keyboard.
+
+<p align="center">
+  <img src="docs/images/demo.svg" alt="Animated terminal: an analyst runs option 41 for ticket INC10518. The report finds that BackupAgent.exe is using 71% of the CPU, the disk is busy 91% of the time, and the PC has not restarted for 19 days." width="900">
+  <br><sub>Option 41 finding what is slowing a PC. Sample data.</sub>
+</p>
 
 > [!IMPORTANT]
 > **Run each option in the right session.**
-> - **System repairs** (spooler, network stack, Windows Update, Security log reads) need an **elevated** PowerShell.
-> - **User-profile repairs** (options 2, 3, 7, 9, 12) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user.
+> - **System tools** (options 1, 4, 5, 11, 21, 22, 44, 45 and 46) need an **elevated** PowerShell for some or all of their work.
+> - **User-profile repairs** (options 2, 3, 7, 9, 12) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user. Options 33 and 42 also need that session, to read the user's own settings.
 
 ## What it covers
 
@@ -48,7 +62,8 @@ To run menu options directly: `.\scripts\Invoke-HelpdeskToolkit.ps1 -Option '37,
 | 🌐 | **Network & VPN** | 4 · 10 · 14 · 16 · 22 · 29 · 35 · 37 | "VPN is up but nothing resolves", slow Wi-Fi, proxy/PAC problems, mapped drives, Citrix gateway reachability |
 | 🔐 | **Identity** | 18 · 19 · 20 · 21 · 33 | Account lockouts and their source, AD unlock and password reset, repeated Microsoft 365 sign-in prompts |
 | 📨 | **Microsoft 365 apps** | 2 · 3 · 8 · 9 · 12 | Teams cache, Outlook profile and OST rebuild, OneDrive sync, mailbox quota |
-| 🖥️ | **Endpoint health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 42 · 43 · 44 · 45 · 46 | Slow PCs, crashes, headsets and docks, battery wear, domain trust, low disk space, failed updates, Intune app installs and Autopilot, BitLocker, slow logons and GPOs, "what changed?" |
+| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 | Slow PCs, crashes and blue screens, failed updates, low disk space, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
+| 🎧 | **Devices** | 42 · 43 · 44 | Cameras, microphones and headsets, docks and monitors, battery wear and failing drives |
 | 🖨️ | **Printing** | 1 · 31 | Stuck queues, spooler, ports and drivers |
 | 📦 | **Evidence** | 6 + log viewers | One ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
 
@@ -115,13 +130,18 @@ flowchart LR
     N -- No --> NET["🌐 Network & VPN<br/>10 · 14 · 16 · 22 · 35"]
     N -- Yes --> I{"Sign-in prompts<br/>or lockouts?"}
     I -- Yes --> ID["🔐 Identity<br/>18 · 21 · 33, then 19 · 20"]
-    I -- No --> APP["📨 🖥️ 🖨️ App & endpoint<br/>diagnose, then repair"]
+    I -- No --> S{"What is wrong?"}
+    S -- "Slow or crashing" --> PC["🖥️ Windows health<br/>41 · 40 · 39, then 45"]
+    S -- "Camera, dock or battery" --> DEV["🎧 Devices<br/>42 · 43 · 44"]
+    S -- "An app or printer" --> APP["📨 🖨️ Apps & printing<br/>diagnose, then repair"]
     NET --> EV["📦 Option 6<br/>ZIP for escalation"]
     ID --> EV
+    PC --> EV
+    DEV --> EV
     APP --> EV
 ```
 
-Fix the network first: a broken connection makes every later check fail. Then rule out identity before resetting apps.
+Fix the network first: a broken connection makes every later check fail. Then rule out identity before resetting apps. The window's ticket types follow the same idea.
 
 ## Safe by default
 
@@ -143,10 +163,10 @@ Option 11 omits BitLocker recovery passwords from console output. To include the
 ```mermaid
 sequenceDiagram
     actor A as Analyst
-    participant M as Menu
+    participant M as Window or menu
     participant S as Option script
     participant L as audit.log + Event Log
-    A->>M: Select option
+    A->>M: Select a tool
     M->>L: INFO  Started menu option N
     M->>S: Run with your answers
     S->>S: Diagnose / repair
@@ -181,7 +201,7 @@ A normal return means the menu handler finished. Individual probe results, skipp
 ## Scenario notes
 
 <details>
-<summary><b>🖥️ Slow, crashing or misbehaving PCs (options 40-46)</b></summary>
+<summary><b>🖥️ 🎧 Slow, crashing or misbehaving PCs (options 40-46)</b></summary>
 
 Each report starts with its findings, then lists anything it could not check, then the evidence. All of these only read information, except option 45.
 
@@ -196,7 +216,7 @@ Each report starts with its findings, then lists anything it could not check, th
 </details>
 
 <details>
-<summary><b>Low free space on C: (option 39)</b></summary>
+<summary><b>🖥️ Low free space on C: (option 39)</b></summary>
 
 Run on the affected Windows endpoint. The report flags C: when free space falls below either 10 GiB or 10%. It ranks common locations, including Windows temporary files, update downloads, crash dumps, the Recycle Bin, and the running user's default Downloads and Temp folders on C:. Run in the affected user's session to include their folders. The scan reads file metadata and skips linked and offline paths. Inaccessible or capped scans are labeled. Reported sizes are logical file sizes across selected locations.
 
@@ -256,6 +276,7 @@ scripts/
   Test-*.ps1                   Diagnostics
   Repair-*.ps1, Reset-*.ps1    Repairs
 tests/                         Pester tests (simulated Windows commands)
+docs/images/                   README images and the script that builds them
 out/                           Reports, ZIPs, CSV exports and audit.log (git-ignored)
 ```
 
@@ -274,6 +295,8 @@ Invoke-Pester ./tests
 Needs Pester 5. The tests run in temporary folders with simulated Windows, AD and Exchange commands, so they also run on Linux. On PowerShell 7, a syntax check also uses PSScriptAnalyzer.
 
 GitHub Actions runs the tests and PSScriptAnalyzer on every push to `main` and every pull request (`.github/workflows/ci.yml`). Analyzer errors fail the build; warnings are listed on the run without failing it.
+
+After changing the menu, `gui/tools.json` or `gui/themes.json`, rebuild the README images with PowerShell 7: `./docs/images/Build-Images.ps1`. A test fails if the README or banner no longer matches the menu.
 
 ## Credits
 

@@ -19,6 +19,7 @@ Changes marked **Behaviour change** may affect scripts or habits that relied on 
 - `LICENSE` file (MIT), matching the licence stated in the README.
 
 ### Changed
+- Reorganised the README around the window, the text menu and the new tools, with a new banner and two new animations. `docs/images/Build-Images.ps1` rebuilds the images, and a test checks that the README and banner match the menu.
 - Rewrote this changelog. The previous one described a different project.
 
 ## 2026-12-13
