@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 48 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
+  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 49 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
 </p>
 
 <p align="center">
@@ -52,8 +52,8 @@ For when you're already in a console, or prefer the keyboard.
 
 > [!IMPORTANT]
 > **Run each option in the right session.**
-> - **System tools** (options 1, 4, 5, 11, 21, 22, 44, 45 and 46) need an **elevated** PowerShell for some or all of their work.
-> - **User-profile repairs** (options 2, 3, 7, 9, 12) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user. Options 33, 42 and 47 also need that session, to read the user's own settings.
+> - **System tools** (options 1, 4, 5, 11, 21, 22, 44, 45, 46 and 49) need an **elevated** PowerShell for some or all of their work.
+> - **User-profile repairs** (options 2, 3, 7, 9, 12, 49) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user (option 49 skips the user's folders instead). Options 33, 42 and 47 also need that session, to read the user's own settings.
 
 ## What it covers
 
@@ -62,7 +62,7 @@ For when you're already in a console, or prefer the keyboard.
 | 🌐 | **Network & VPN** | 4 · 10 · 14 · 16 · 22 · 29 · 35 · 37 | "VPN is up but nothing resolves", slow Wi-Fi, proxy/PAC problems, mapped drives, Citrix gateway reachability |
 | 🔐 | **Identity** | 18 · 19 · 20 · 21 · 33 | Account lockouts and their source, AD unlock and password reset, repeated Microsoft 365 sign-in prompts |
 | 📨 | **Microsoft 365 apps** | 2 · 3 · 8 · 9 · 12 | Teams cache, Outlook profile and OST rebuild, OneDrive sync, mailbox quota |
-| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 | Slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
+| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 · 49 | Slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space and junk files, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
 | 🎧 | **Devices** | 42 · 43 · 44 · 48 | Finding a serial number and the right drivers, cameras, microphones and headsets, docks and monitors, battery wear and failing drives |
 | 🖨️ | **Printing** | 1 · 31 | Stuck queues, spooler, ports and drivers |
 | 📦 | **Evidence** | 6 + log viewers | One ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
@@ -119,6 +119,7 @@ For when you're already in a console, or prefer the keyboard.
 46)  Domain trust, clock and certificates
 47)  Missing desktop, files or settings (Windows profile)
 48)  Serial number and driver lookup
+49)  Clear junk files (temp files and browser caches)
  Q)  Quit
 ```
 
@@ -149,8 +150,8 @@ Fix the network first: a broken connection makes every later check fail. Then ru
 
 - **Diagnostics are read-only.** Some offer extra remediation steps (DNS flush, WinHTTP reset, `net use` cleanup, `klist purge`) only if you say yes to a prompt. These are in options 14, 16, 22, 29 and 35. Option 16 only offers the WinHTTP reset when a WinHTTP proxy is set, shows it first, asks again and backs it up to a `.reg` file: many organisations set that proxy on purpose.
 - **Some steps drop the network.** Option 4 and the Wi-Fi remediation in option 22 disconnect remote-control and RDP sessions for a moment. Option 4 asks before it starts, needs an elevated PowerShell, and always renews the IP address once it has released it.
-- **Repairs change things:** options 1, 2, 3, 4, 7, 9, 12, 19, 20 and 45, plus the reset that option 5 offers after its report. Make sure the user has saved their work. For executives or legal staff, check with their manager first.
-- **Repairs keep a way back.** The Outlook profile is exported to a `.reg` file before removal. OST files, browser profiles and `SoftwareDistribution` are renamed, not deleted.
+- **Repairs change things:** options 1, 2, 3, 4, 7, 9, 12, 19, 20, 45 and 49, plus the reset that option 5 offers after its report. Make sure the user has saved their work. For executives or legal staff, check with their manager first.
+- **Repairs keep a way back.** The Outlook profile is exported to a `.reg` file before removal. OST files, browser profiles and `SoftwareDistribution` are renamed, not deleted. The exceptions are caches and junk files (options 2, 7 and 49), which are deleted for good.
 - **Shared hosts are respected.** Apps are closed only in the current Windows session, so other users on a Citrix/RDS server keep working.
 - **Preview first.** Run any repair script with `-WhatIf` to see what it would do.
 
@@ -250,6 +251,18 @@ For a ticket with different thresholds, run `.\scripts\Test-CDriveSpace.ps1 -Tic
 </details>
 
 <details>
+<summary><b>🖥️ Clear junk files (option 49)</b></summary>
+
+Run it in the affected user's own session. Choose **P** first to see how much each location would free without deleting anything. It clears:
+
+- **The user's Temp folder**, and `C:\Windows\Temp` when PowerShell is elevated. If a separate admin account is used, only `C:\Windows\Temp` is cleared.
+- **Browser caches** for Chrome, Edge, Brave and Firefox, plus the Windows web cache. Passwords, bookmarks, cookies, history and extensions are kept. An open browser is skipped unless you agree to close it.
+
+In the Temp folders it leaves files less than 24 hours old, and documents such as Word, Excel and PDF files: someone may have edited one opened from a ZIP. It also leaves Outlook's attachment folder, files in use, and anything behind a link. The Recycle Bin and Downloads are not touched; check those with the user. To change the age limit, run `.\scripts\Clear-JunkFiles.ps1 -MinimumAgeHours 72`. Add `-WhatIf` to preview.
+
+</details>
+
+<details>
 <summary><b>🔐 Microsoft 365 sign-in prompts (option 33)</b></summary>
 
 Run it in the affected employee's **non-elevated** session and enter their UPN or `DOMAIN\user`. The report shows the running account, device join state, and whether a Primary Refresh Token, Windows Hello key and workplace registration are present. A missing Hello key is normal where Hello is optional. An elevated or unverified session produces device findings only, with instructions to repeat the user check. Option 34 reopens the report.
@@ -299,7 +312,8 @@ scripts/
   Invoke-HelpdeskToolkit.ps1   Interactive menu
   Common.ps1                   Audit logging, paths and shared helpers
   Test-*.ps1                   Diagnostics
-  Repair-*.ps1, Reset-*.ps1    Repairs
+  Repair-*.ps1, Reset-*.ps1,
+  Clear-*.ps1                  Repairs
 tests/                         Pester tests (simulated Windows commands)
 docs/images/                   README images and the script that builds them
 out/                           Reports, ZIPs, CSV exports and audit.log (git-ignored)
