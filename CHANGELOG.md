@@ -19,6 +19,7 @@ Changes marked **Behaviour change** may affect scripts or habits that relied on 
 - **Option 49: clear junk files.** Clears temporary files, the Windows web cache and the Chrome, Edge, Brave and Firefox caches, with a preview. Keeps recent files, documents and browser data such as passwords.
 - **Option 50: ticket summary.** Gathers the PC, user, Windows version, last restart, disk, network, recent crashes, toolkit options run, and findings from the ticket's saved reports into one block, and copies it for pasting.
 - **Option 51: check and repair Office.** Shows the Office version, update channel, activation and add-ins, then offers a Quick or Online Repair. It won't start while an Office app is open.
+- **Option 52: antivirus and firewall status.** Shows Microsoft Defender's state, definitions, recent detections and exclusions, other antivirus, and the active firewall profiles.
 - **Desktop window.** `Start-HelpdeskWindow.ps1` adds tabs, search, ticket presets, light and dark themes and a report list on top of the existing menu options.
 - `Invoke-HelpdeskToolkit.ps1 -Option '14,16' -TicketId INC123` runs menu options in order without showing the menu.
 - `LICENSE` file (MIT), matching the licence stated in the README.

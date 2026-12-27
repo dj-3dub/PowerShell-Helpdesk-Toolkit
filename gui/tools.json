@@ -20,6 +20,7 @@
     {"name": "Failed updates", "options": [5, 39]},
     {"name": "Printing", "options": [31]},
     {"name": "Missing files", "options": [47, 39]},
+    {"name": "Security alert", "options": [52]},
     {"name": "Something changed", "options": [25, 27]}
   ],
   "tools": [
@@ -43,6 +44,7 @@
     {"option": 33, "name": "Repeated sign-in prompts", "description": "Entra join, tokens and Windows Hello.", "tab": "Diagnose", "category": "Microsoft 365", "needs": "user", "changes": ""},
     {"option": 8, "name": "Mailbox size and retention", "description": "Needs an Exchange connection.", "tab": "Diagnose", "category": "Microsoft 365", "needs": "", "changes": ""},
     {"option": 46, "name": "Domain trust, clock and certificates", "description": "For trust errors, and Wi-Fi or VPN certificate failures.", "tab": "Diagnose", "category": "Endpoint health", "needs": "admin", "changes": ""},
+    {"option": 52, "name": "Antivirus and firewall", "description": "Defender, recent detections and firewall status.", "tab": "Diagnose", "category": "Endpoint health", "needs": "admin", "changes": ""},
     {"option": 47, "name": "Missing desktop or files", "description": "Temporary or damaged profiles, and moved folders.", "tab": "Diagnose", "category": "Endpoint health", "needs": "user", "changes": ""},
     {"option": 42, "name": "Camera, microphone and headset", "description": "Devices, privacy settings and audio services.", "tab": "Diagnose", "category": "Devices", "needs": "user", "changes": ""},
     {"option": 48, "name": "Serial number and drivers", "description": "Serial, model and where to download drivers.", "tab": "Diagnose", "category": "Devices", "needs": "", "changes": ""},

@@ -729,6 +729,7 @@ function Invoke-DockAndDisplay { Invoke-TicketTool 'Test-DockAndDisplay.ps1' @{ 
 function Invoke-BatteryAndDrive { Invoke-TicketTool 'Test-BatteryAndDrive.ps1' }
 function Invoke-DomainTrust { Invoke-TicketTool 'Test-DomainTrust.ps1' }
 function Invoke-UserProfile { Invoke-TicketTool 'Test-UserProfile.ps1' @{ Hours = Read-LookbackHours 168 } }
+function Invoke-SecurityStatus { Invoke-TicketTool 'Test-SecurityStatus.ps1' @{ Hours = Read-LookbackHours 720 } }
 
 function Invoke-SerialAndDrivers {
     $params = @{}
@@ -863,6 +864,7 @@ function Show-Menu {
     Write-Host "49)  Clear junk files (temp files and browser caches)"
     Write-Host "50)  Ticket summary to paste into a ticket"
     Write-Host "51)  Check Microsoft Office and optionally repair it"
+    Write-Host "52)  Antivirus and firewall status"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -919,6 +921,7 @@ $menuActions = @{
     '49' = 'Invoke-ClearJunkFiles'
     '50' = 'Invoke-TicketSummary'
     '51' = 'Invoke-RepairOffice'
+    '52' = 'Invoke-SecurityStatus'
 }
 
 function Invoke-MenuOption([string]$Choice) {
@@ -938,7 +941,7 @@ function Invoke-MenuOption([string]$Choice) {
 if ($Option) {
     $choices = @($Option.Split(','))
     $unknown = @($choices | Where-Object { -not $menuActions.ContainsKey($_) })
-    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-51." }
+    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-52." }
     $position = 0
     foreach ($choice in $choices) {
         $position++
@@ -963,7 +966,7 @@ do {
     if ($menuActions.ContainsKey($choice)) {
         Invoke-MenuOption $choice
     } else {
-        Write-Host "Invalid selection. Choose 1-51 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-52 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)
