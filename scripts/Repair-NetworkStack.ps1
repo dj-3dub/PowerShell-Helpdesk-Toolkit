@@ -14,8 +14,10 @@
 
     The TCP/IP reset is handled the same way. On Windows 10 and 11, "netsh int ip reset"
     often exits with code 1 because Windows denies access to one protected registry key,
-    even though the other components were reset. The lines netsh did not mark as OK are
-    included in the warning.
+    even though the other components were reset. When that is the only failure netsh
+    reports, the repair finishes normally with a note. Any other failure is a warning that
+    includes the lines netsh did not mark as OK. The check reads netsh's English text, so
+    Windows in another language shows the warning instead.
 
 .EXAMPLE
     .\Repair-NetworkStack.ps1 -Verbose
@@ -34,7 +36,9 @@ function Invoke-NetworkRepairStep {
     param(
         [Parameter(Mandatory = $true)][string]$Program,
         [string[]]$Arguments = @(),
-        [switch]$AllowFailure
+        [switch]$AllowFailure,
+        # A failure message matching this pattern is returned without showing a warning.
+        [string]$ExpectedFailure
     )
     $step = "$Program $($Arguments -join ' ')"
     Write-Verbose "Running $step"
@@ -49,7 +53,8 @@ function Invoke-NetworkRepairStep {
         }
         if (-not $AllowFailure) { throw "$step failed with exit code $code.$detail" }
         $message = "$step exited with code $code.$detail"
-        Write-Warning $message
+        if ($ExpectedFailure -and $message -match $ExpectedFailure) { Write-Verbose $message }
+        else { Write-Warning $message }
         return $message
     }
 }
@@ -64,9 +69,13 @@ try {
         Invoke-NetworkRepairStep netsh @('winsock', 'reset')
 
         $warnings = [Collections.Generic.List[string]]::new()
-        # Often only partly succeeds on Windows 10 and 11 (see the description above).
-        $result = Invoke-NetworkRepairStep netsh @('int', 'ip', 'reset') -AllowFailure
-        if ($result) { $warnings.Add($result) }
+        # The common denial on Windows 10 and 11 (see the description above): one item, which
+        # netsh prints without a name. A named or second failure does not match.
+        $knownDenial = 'exited with code 1\. Output: Resetting\s*, failed\. Access is denied\.( Restart the computer to complete this action\.)?$'
+        $note = ''
+        $result = Invoke-NetworkRepairStep netsh @('int', 'ip', 'reset') -AllowFailure -ExpectedFailure $knownDenial
+        if ($result -match $knownDenial) { $note = $result }
+        elseif ($result) { $warnings.Add($result) }
 
         try {
             $result = Invoke-NetworkRepairStep ipconfig /release -AllowFailure
@@ -78,8 +87,11 @@ try {
         }
 
         if ($warnings.Count -gt 0) {
-            Write-AuditLog -Severity WARNING -Action "RepairNetworkStack" -Message "Repaired the local network stack with warnings. Check the adapter has an address (ipconfig)." -Details ($warnings -join ' ')
+            Write-AuditLog -Severity WARNING -Action "RepairNetworkStack" -Message "Repaired the local network stack with warnings. Check the adapter has an address (ipconfig)." -Details ((@($note) + $warnings | Where-Object { $_ }) -join ' ')
             Write-Host "Network stack repair finished with warnings. Run 'ipconfig' to check the adapter has an address, then restart the PC to finish the reset." -ForegroundColor Yellow
+        } elseif ($note) {
+            Write-AuditLog -Severity INFO -Action "RepairNetworkStack" -Message "Repaired the local network stack. Windows blocked the reset of one protected item, which is common." -Details $note
+            Write-Host "Network stack repair complete. Windows blocked the reset of one protected item, which is common and usually harmless. Restart the PC to finish." -ForegroundColor Green
         } else {
             Write-AuditLog -Severity INFO -Action "RepairNetworkStack" -Message "Successfully repaired the local network stack (DNS flushed, Winsock/TCP reset, IP renewed)."
             Write-Host "Network stack repair complete. A reboot may be required." -ForegroundColor Green

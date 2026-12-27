@@ -64,23 +64,43 @@ function Write-AuditLog($Severity, $Action, $Message, $Details) {
             $global:FixtureAudit | Should -HaveCount 1
             $global:FixtureAudit[0] | Should -Match '^INFO\|RepairNetworkStack'
         }
-        It 'carries on and records why when the TCP/IP reset partly fails' {
-            $global:FixtureExitCodes['netsh int ip reset'] = 1
-            function netsh {
-                $line = "netsh " + ($args -join ' ')
-                Invoke-FixtureCommand $line
-                if ($line -eq 'netsh int ip reset') {
-                    'Resetting Interface, OK!'
-                    'Resetting , failed.'
-                    'Access is denied.'
-                    ''
+        Context 'when the TCP/IP reset partly fails' {
+            BeforeEach {
+                $global:FixtureExitCodes['netsh int ip reset'] = 1
+                $resetOutput = @('Resetting Interface, OK!', 'Resetting , failed.', 'Access is denied.', '',
+                    'Restart the computer to complete this action.')
+                function netsh {
+                    $line = "netsh " + ($args -join ' ')
+                    Invoke-FixtureCommand $line
+                    if ($line -eq 'netsh int ip reset') { $resetOutput }
                 }
             }
-            & (Join-Path $scripts 'Repair-NetworkStack.ps1') 3>$null
-            $global:FixtureCalls | Should -HaveCount 5
-            $global:FixtureCalls[-1] | Should -Be 'ipconfig /renew'
-            $global:FixtureAudit | Should -HaveCount 1
-            $global:FixtureAudit[0] | Should -Match '^WARNING\|RepairNetworkStack\|.*netsh int ip reset exited with code 1\. Output: Resetting , failed\. Access is denied\.$'
+            It 'finishes normally with a note for the common single denial' {
+                $warnings = & (Join-Path $scripts 'Repair-NetworkStack.ps1') 3>&1 6>$null
+                $warnings | Should -BeNullOrEmpty
+                $global:FixtureCalls | Should -HaveCount 5
+                $global:FixtureCalls[-1] | Should -Be 'ipconfig /renew'
+                $global:FixtureAudit | Should -HaveCount 1
+                $global:FixtureAudit[0] | Should -Match '^INFO\|RepairNetworkStack\|.*netsh int ip reset exited with code 1\. Output: Resetting , failed\. Access is denied\.'
+            }
+            It 'still warns when <case>' -ForEach @(
+                @{ case = 'a named component fails'; output = @('Resetting Interface, failed.', 'Access is denied.') }
+                @{ case = 'a second component fails'; output = @('Resetting , failed.', 'Access is denied.', 'Resetting Route, failed.', 'Access is denied.') }
+                @{ case = 'the reason is different'; output = @('Resetting , failed.', 'The system cannot find the file specified.') }
+                @{ case = 'netsh gives no reason'; output = @() }
+            ) {
+                $resetOutput = $output
+                $warnings = & (Join-Path $scripts 'Repair-NetworkStack.ps1') 3>&1 6>$null
+                "$warnings" | Should -Match 'netsh int ip reset exited with code 1'
+                $global:FixtureCalls[-1] | Should -Be 'ipconfig /renew'
+                $global:FixtureAudit[0] | Should -Match '^WARNING\|'
+            }
+            It 'still warns when renew also fails, and records both' {
+                $global:FixtureExitCodes['ipconfig /renew'] = 1
+                & (Join-Path $scripts 'Repair-NetworkStack.ps1') 3>$null 6>$null
+                $global:FixtureAudit | Should -HaveCount 1
+                $global:FixtureAudit[0] | Should -Match '^WARNING\|.*Access is denied\..*ipconfig /renew exited with code 1'
+            }
         }
         It 'stops before releasing the address when the Winsock reset fails' {
             $global:FixtureExitCodes['netsh winsock reset'] = 1
