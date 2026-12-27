@@ -2,7 +2,7 @@ Describe 'Device and Windows health tools' {
     BeforeAll {
         $scripts = Join-Path $TestDrive 'kit/scripts'
         $null = New-Item $scripts -ItemType Directory -Force
-        foreach ($file in 'Common', 'Test-CrashHistory', 'Test-PerformanceNow', 'Test-AudioVideoDevices', 'Test-DockAndDisplay', 'Test-BatteryAndDrive', 'Repair-SystemFiles', 'Test-DomainTrust', 'Invoke-HelpdeskToolkit') {
+        foreach ($file in 'Common', 'Test-CrashHistory', 'Test-PerformanceNow', 'Test-AudioVideoDevices', 'Test-DockAndDisplay', 'Test-BatteryAndDrive', 'Repair-SystemFiles', 'Test-DomainTrust', 'Test-UserProfile', 'Invoke-HelpdeskToolkit') {
             Copy-Item (Join-Path $PSScriptRoot "../scripts/$file.ps1") $scripts
         }
         # The real helpers, with Windows itself replaced by the data in $fake.
@@ -342,9 +342,97 @@ function Get-HelpdeskRegistrySubkey([string]$Path) { if ($fake.Subkeys[$Path]) {
         }
     }
 
+    Context 'Option 47: missing profile' {
+        BeforeEach {
+            $users = Join-Path $TestDrive 'Users'
+            if (Test-Path $users) { Remove-Item $users -Recurse -Force }
+            $list = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList'
+            $shell = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+            $sid = 'S-1-5-21-1-2-3-1001'
+            $personal = 'Desktop', 'Documents', 'Pictures', 'Downloads'
+            foreach ($name in $personal) { $null = New-Item (Join-Path $users "user/$name") -ItemType Directory -Force }
+            $saved = @{}
+            foreach ($name in 'USERPROFILE', 'OneDrive', 'OneDriveCommercial', 'OneDriveConsumer') {
+                $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+                [Environment]::SetEnvironmentVariable($name, $null)
+            }
+            $env:USERPROFILE = Join-Path $users 'user'
+            $fake.Subkeys = @{ $list = @('S-1-5-18', $sid) }
+            $fake.Registry = @{ "$list|ProfilesDirectory" = $users; "$list\$sid|ProfileImagePath" = $env:USERPROFILE }
+            $fake.Cim.Win32_UserProfile = [pscustomobject]@{ SID = $sid; Status = [uint32]0; Loaded = $true }
+            function New-ProfileEvent([int]$Id, $Sid) { New-Record $Id @() | Add-Member -NotePropertyName UserId -NotePropertyValue $Sid -PassThru }
+        }
+        AfterEach { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
+
+        It 'finds nothing wrong with a healthy profile' {
+            $report = Invoke-Tool 'Test-UserProfile'
+            $report | Should -Match '- No problems found\.'
+            $report | Should -Match "$sid  \[in use\]"
+            $report | Should -Not -Match 'S-1-5-18'
+        }
+        It 'explains a temporary profile and says where the original files are' {
+            $null = New-Item (Join-Path $users 'TEMP.PC') -ItemType Directory
+            $original = $env:USERPROFILE
+            $env:USERPROFILE = Join-Path $users 'TEMP.PC'
+            $fake.Subkeys[$list] = @($sid, "$sid.bak")
+            $fake.Registry["$list\$sid|ProfileImagePath"] = $env:USERPROFILE
+            $fake.Registry["$list\$sid.bak|ProfileImagePath"] = $original
+            $fake.Cim.Win32_UserProfile.Status = [uint32]1
+            $fake.Events = @{ 'Microsoft-Windows-User Profiles Service' = @((New-ProfileEvent 1511 $sid), (New-ProfileEvent 1511 $sid), (New-ProfileEvent 1530 $sid)) }
+            $report = Invoke-Tool 'Test-UserProfile'
+            $report | Should -Match 'signed in with a temporary profile \('
+            $report | Should -Match "set it aside: $sid\.bak\. Their files should still be in $([regex]::Escape($original))\."
+            $report | Should -Match 'user: Windows signed in with a temporary profile, 2 time\(s\)'
+            $report | Should -Not -Match '1530|other profile folders'
+        }
+        It 'does not raise a leftover .bak entry for a profile that works again' {
+            $fake.Subkeys[$list] = @($sid, "$sid.bak")
+            $fake.Registry["$list\$sid.bak|ProfileImagePath"] = $env:USERPROFILE
+            $report = Invoke-Tool 'Test-UserProfile'
+            $report | Should -Match '- No problems found\.'
+            $report | Should -Match 'set aside by Windows \(\.bak\)'
+        }
+        It 'points to the old folder when Windows made a new profile beside it' {
+            $env:USERPROFILE = Join-Path $users 'user.CONTOSO'
+            foreach ($name in $personal) { $null = New-Item (Join-Path $env:USERPROFILE $name) -ItemType Directory -Force }
+            $null = New-Item (Join-Path $users 'username') -ItemType Directory
+            $fake.Registry["$list\$sid|ProfileImagePath"] = $env:USERPROFILE
+            $report = Invoke-Tool 'Test-UserProfile'
+            $report | Should -Match "other profile folders with the same user name: $([regex]::Escape((Join-Path $users 'user')))\. Look"
+            $report | Should -Match 'that no account uses'
+        }
+        It 'reports a damaged profile and one whose folder is gone' {
+            $fake.Cim.Win32_UserProfile.Status = [uint32]8
+            $fake.Subkeys[$list] += 'S-1-12-1-5-6-7-8'
+            $fake.Registry["$list\S-1-12-1-5-6-7-8|ProfileImagePath"] = Join-Path $users 'gone'
+            $report = Invoke-Tool 'Test-UserProfile'
+            $report | Should -Match 'marks the profile .+user as damaged'
+            $report | Should -Match 'S-1-12-1-5-6-7-8 points to .+gone, which does not exist'
+        }
+        It 'finds folders on an unreachable server, missing folders and files left in OneDrive' {
+            Add-Content (Join-Path $scripts 'Common.ps1') 'function Test-TcpPort { $false }'
+            $env:OneDrive = Join-Path $TestDrive 'OneDrive'
+            $null = New-Item (Join-Path $env:OneDrive 'Desktop/plan.txt') -Force
+            $fake.Registry["$shell|Personal"] = '\\files01\home\user'
+            $fake.Registry["$shell|My Pictures"] = Join-Path $users 'nowhere'
+            $report = Invoke-Tool 'Test-UserProfile'
+            $report | Should -Match 'Documents is kept on files01, which cannot be reached'
+            $report | Should -Match 'Pictures points to .+nowhere, which does not exist'
+            $report | Should -Match 'Desktop is empty, but .+OneDrive.Desktop has files'
+        }
+        It 'does not judge folders from another account, or call an unreadable log clean' {
+            $fake.Desktop = 'PC\other'
+            $fake.LogError = 'Access is denied'
+            $report = Invoke-Tool 'Test-UserProfile'
+            $report | Should -Match 'signed-in desktop user is PC\\other'
+            $report | Should -Match 'Profile errors: Access is denied'
+            $report | Should -Not -Match 'Personal folders|- No problems found\.'
+        }
+    }
+
     It 'runs option <option> from the menu with its ticket ID' -ForEach @(
         @{ option = 40; file = 'Test-CrashHistory' }, @{ option = 41; file = 'Test-PerformanceNow' }, @{ option = 42; file = 'Test-AudioVideoDevices' }, @{ option = 43; file = 'Test-DockAndDisplay' }
-        @{ option = 44; file = 'Test-BatteryAndDrive' }, @{ option = 45; file = 'Repair-SystemFiles' }, @{ option = 46; file = 'Test-DomainTrust' }
+        @{ option = 44; file = 'Test-BatteryAndDrive' }, @{ option = 45; file = 'Repair-SystemFiles' }, @{ option = 46; file = 'Test-DomainTrust' }, @{ option = 47; file = 'Test-UserProfile' }
     ) {
         $kit = Join-Path $TestDrive "menu$option/scripts"
         $null = New-Item $kit -ItemType Directory -Force
