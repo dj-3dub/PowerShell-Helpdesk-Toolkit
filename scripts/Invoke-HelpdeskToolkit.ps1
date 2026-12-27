@@ -752,6 +752,22 @@ function Invoke-RepairSystemFiles {
     Invoke-TicketTool 'Repair-SystemFiles.ps1'
 }
 
+function Invoke-ClearJunkFiles {
+    Write-Host "This permanently deletes temporary files and browser caches. Passwords, bookmarks and history are kept." -ForegroundColor Yellow
+    $confirm = Read-Host "Continue? (Y = clear, P = preview sizes only, N = cancel, default N)"
+    $params = @{}
+    if ($confirm -match '^[Pp]') {
+        $params.WhatIf = $true
+    } elseif ($confirm -match '^[Yy]') {
+        Write-Host "Open browsers are skipped unless you close them. Closing one loses anything typed into a web page." -ForegroundColor Yellow
+        $close = Read-Host "Close open browsers now? (Y/N, default N)"
+        if ($close -match '^[Yy]') { $params.CloseBrowsers = $true }
+    } else {
+        throw [OperationCanceledException]::new("Cancelled by operator.")
+    }
+    Invoke-TicketTool 'Clear-JunkFiles.ps1' $params
+}
+
 function Show-Menu {
     Clear-Host
     Write-Host "==========================================" -ForegroundColor Cyan
@@ -806,6 +822,7 @@ function Show-Menu {
     Write-Host "46)  Domain trust, clock and certificates"
     Write-Host "47)  Missing desktop, files or settings (Windows profile)"
     Write-Host "48)  Serial number and driver lookup"
+    Write-Host "49)  Clear junk files (temp files and browser caches)"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -859,6 +876,7 @@ $menuActions = @{
     '46' = 'Invoke-DomainTrust'
     '47' = 'Invoke-UserProfile'
     '48' = 'Invoke-SerialAndDrivers'
+    '49' = 'Invoke-ClearJunkFiles'
 }
 
 function Invoke-MenuOption([string]$Choice) {
@@ -878,7 +896,7 @@ function Invoke-MenuOption([string]$Choice) {
 if ($Option) {
     $choices = @($Option.Split(','))
     $unknown = @($choices | Where-Object { -not $menuActions.ContainsKey($_) })
-    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-48." }
+    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-49." }
     $position = 0
     foreach ($choice in $choices) {
         $position++
@@ -903,7 +921,7 @@ do {
     if ($menuActions.ContainsKey($choice)) {
         Invoke-MenuOption $choice
     } else {
-        Write-Host "Invalid selection. Choose 1-48 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-49 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)
