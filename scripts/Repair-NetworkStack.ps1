@@ -12,6 +12,11 @@
     non-zero exit codes when any adapter fails (for example, one with its cable
     unplugged), so their exit codes are recorded as warnings, not treated as failures.
 
+    The TCP/IP reset is handled the same way. On Windows 10 and 11, "netsh int ip reset"
+    often exits with code 1 because Windows denies access to one protected registry key,
+    even though the other components were reset. The lines netsh did not mark as OK are
+    included in the warning.
+
 .EXAMPLE
     .\Repair-NetworkStack.ps1 -Verbose
 #>
@@ -33,11 +38,17 @@ function Invoke-NetworkRepairStep {
     )
     $step = "$Program $($Arguments -join ' ')"
     Write-Verbose "Running $step"
-    & $Program @Arguments | Out-Null
+    $output = @(& $Program @Arguments)
     $code = $LASTEXITCODE
     if ($code -ne 0) {
-        if (-not $AllowFailure) { throw "$step failed with exit code $code." }
-        $message = "$step exited with code $code."
+        # netsh says which component failed and why. ipconfig lists every adapter, so leave it out.
+        $detail = ''
+        if ($Program -eq 'netsh') {
+            $lines = @($output | ForEach-Object { "$_".Trim() } | Where-Object { $_ -and $_ -notmatch 'OK!$' })
+            if ($lines.Count -gt 0) { $detail = " Output: $($lines -join ' ')" }
+        }
+        if (-not $AllowFailure) { throw "$step failed with exit code $code.$detail" }
+        $message = "$step exited with code $code.$detail"
         Write-Warning $message
         return $message
     }
@@ -51,9 +62,12 @@ try {
     if ($PSCmdlet.ShouldProcess("Network Interfaces", "Flush DNS, Reset Winsock, Renew IP")) {
         Invoke-NetworkRepairStep ipconfig /flushdns
         Invoke-NetworkRepairStep netsh @('winsock', 'reset')
-        Invoke-NetworkRepairStep netsh @('int', 'ip', 'reset')
 
         $warnings = [Collections.Generic.List[string]]::new()
+        # Often only partly succeeds on Windows 10 and 11 (see the description above).
+        $result = Invoke-NetworkRepairStep netsh @('int', 'ip', 'reset') -AllowFailure
+        if ($result) { $warnings.Add($result) }
+
         try {
             $result = Invoke-NetworkRepairStep ipconfig /release -AllowFailure
             if ($result) { $warnings.Add($result) }
@@ -65,7 +79,7 @@ try {
 
         if ($warnings.Count -gt 0) {
             Write-AuditLog -Severity WARNING -Action "RepairNetworkStack" -Message "Repaired the local network stack with warnings. Check the adapter has an address (ipconfig)." -Details ($warnings -join ' ')
-            Write-Host "Network stack repair finished with warnings. Run 'ipconfig' to check the adapter has an address. A reboot may be required." -ForegroundColor Yellow
+            Write-Host "Network stack repair finished with warnings. Run 'ipconfig' to check the adapter has an address, then restart the PC to finish the reset." -ForegroundColor Yellow
         } else {
             Write-AuditLog -Severity INFO -Action "RepairNetworkStack" -Message "Successfully repaired the local network stack (DNS flushed, Winsock/TCP reset, IP renewed)."
             Write-Host "Network stack repair complete. A reboot may be required." -ForegroundColor Green

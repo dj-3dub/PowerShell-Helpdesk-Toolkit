@@ -25,6 +25,9 @@ Changes marked **Behaviour change** may affect scripts or habits that relied on 
 - Reorganised the README around the window, the text menu and the new tools, with a new banner and two new animations. `docs/images/Build-Images.ps1` rebuilds the images, and a test checks that the README and banner match the menu.
 - Rewrote this changelog. The previous one described a different project.
 
+### Fixed
+- **Option 4 (network stack repair)** no longer stops when `netsh int ip reset` exits with an error, which is common on Windows 10 and 11 when one protected registry key denies access. It records netsh's explanation as a warning, then releases and renews the IP address.
+
 ## 2026-12-13
 
 ### Added
