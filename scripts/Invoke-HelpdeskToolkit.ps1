@@ -778,6 +778,34 @@ function Invoke-TicketSummary {
     Invoke-TicketTool 'Get-TicketSummary.ps1' $params
 }
 
+function Invoke-RepairOffice {
+    $params = @{}
+    $ticket = Read-TicketId
+    if ($ticket) { $params.TicketId = $ticket.Trim() }
+    $script = Join-Path $scriptDir 'Repair-Office.ps1'
+    & $script @params
+    if (-not (Get-HelpdeskRegistryValue 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' 'VersionToReport')) { return }
+    if (-not (Test-HelpdeskElevated)) {
+        Write-Host "To repair Office, open PowerShell as administrator and run this option again." -ForegroundColor Yellow
+        return
+    }
+    $answer = Read-Host "Repair Office now? (Q = Quick Repair, O = Online Repair, N = no, default N)"
+    if ($answer -match '^[Qq]') {
+        $params.RepairType = 'Quick'
+        Write-Host "Quick Repair replaces damaged Office files. It usually takes a few minutes and works offline." -ForegroundColor Yellow
+    } elseif ($answer -match '^[Oo]') {
+        $params.RepairType = 'Online'
+        Write-Host "Online Repair removes Office and downloads it again. It can take an hour or more, and needs a reliable internet connection." -ForegroundColor Yellow
+        Write-Host "Try a Quick Repair first. The user may have to sign in to Office again." -ForegroundColor Yellow
+    } else { return }
+    Write-Host "Ask the user to save their work and close every Office app, including Outlook." -ForegroundColor Yellow
+    $confirm = Read-Host "Continue? (Y/N, default N)"
+    if ($confirm -notmatch '^[Yy]') {
+        throw [OperationCanceledException]::new("Cancelled by operator.")
+    }
+    & $script @params
+}
+
 function Show-Menu {
     Clear-Host
     Write-Host "==========================================" -ForegroundColor Cyan
@@ -834,6 +862,7 @@ function Show-Menu {
     Write-Host "48)  Serial number and driver lookup"
     Write-Host "49)  Clear junk files (temp files and browser caches)"
     Write-Host "50)  Ticket summary to paste into a ticket"
+    Write-Host "51)  Check Microsoft Office and optionally repair it"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -889,6 +918,7 @@ $menuActions = @{
     '48' = 'Invoke-SerialAndDrivers'
     '49' = 'Invoke-ClearJunkFiles'
     '50' = 'Invoke-TicketSummary'
+    '51' = 'Invoke-RepairOffice'
 }
 
 function Invoke-MenuOption([string]$Choice) {
@@ -908,7 +938,7 @@ function Invoke-MenuOption([string]$Choice) {
 if ($Option) {
     $choices = @($Option.Split(','))
     $unknown = @($choices | Where-Object { -not $menuActions.ContainsKey($_) })
-    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-50." }
+    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-51." }
     $position = 0
     foreach ($choice in $choices) {
         $position++
@@ -933,7 +963,7 @@ do {
     if ($menuActions.ContainsKey($choice)) {
         Invoke-MenuOption $choice
     } else {
-        Write-Host "Invalid selection. Choose 1-50 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-51 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)

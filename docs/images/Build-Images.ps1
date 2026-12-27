@@ -66,7 +66,7 @@ $Body
 # --- Banner ---
 $cards = @(
     @('Network & VPN', 'DNS · proxy · Wi-Fi · Citrix', 'Network', '8'), @('Identity', 'Unlock · lockouts · Entra', 'Identity', '5')
-    @('Microsoft 365', 'Teams · Outlook · OneDrive', 'M365', '5'), @('Windows health', 'Crashes · speed · updates', 'Endpoint', '15')
+    @('Microsoft 365', 'Office · Teams · Outlook', 'M365', '6'), @('Windows health', 'Crashes · speed · updates', 'Endpoint', '15')
     @('Devices', 'Headsets · docks · battery', 'Devices', '4'), @('Printing', 'Spooler · queues · drivers', 'Printing', '2')
     @('Evidence & logs', 'Ticket summary · ZIP bundles', 'Evidence', '11'), @('Window or menu', 'Same tools and audit log', 'Accent', '')
 )
@@ -88,7 +88,7 @@ for ($i = 0; $i -lt $cards.Count; $i++) {
     $body += (Txt ($x + 15) ($y + 24) $name $c.Text 14.5 'class="b"') + (Txt ($x + 15) ($y + 42) $detail $c.Muted 11.5)
     if ($count) { $body += Txt ($x + 190) ($y + 25) $count $c.$color 19 'text-anchor="end" font-weight="700"' }
 }
-Write-Svg 'banner.svg' 900 250 'PowerShell Helpdesk Toolkit' "$optionCount options for Windows support tickets: 8 network and VPN, 5 identity, 5 Microsoft 365, 15 Windows health, 4 devices, 2 printing, and 11 evidence and log options, in a window or a text menu." '' $body
+Write-Svg 'banner.svg' 900 250 'PowerShell Helpdesk Toolkit' "$optionCount options for Windows support tickets: 8 network and VPN, 5 identity, 6 Microsoft 365, 15 Windows health, 4 devices, 2 printing, and 11 evidence and log options, in a window or a text menu." '' $body
 
 # --- Window ---
 $w = 980; $h = 720

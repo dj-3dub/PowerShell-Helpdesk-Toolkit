@@ -51,6 +51,7 @@
     {"option": 31, "name": "Printers and queues", "description": "Spooler, ports, drivers and events.", "tab": "Diagnose", "category": "Printing", "needs": "", "changes": ""},
     {"option": 50, "name": "Ticket summary", "description": "Key facts and findings to paste into the ticket.", "tab": "Diagnose", "category": "Evidence", "needs": "", "changes": ""},
     {"option": 6, "name": "Collect logs for escalation", "description": "Bundles event logs into one ZIP.", "tab": "Diagnose", "category": "Evidence", "needs": "", "changes": ""},
+    {"option": 51, "name": "Check or repair Office", "description": "Version, activation and add-ins, then a repair.", "tab": "Repair", "category": "Microsoft 365", "needs": "admin", "changes": "Repairs or reinstalls Office if you agree. Office apps must be closed."},
     {"option": 2, "name": "Clear Teams cache", "description": "Closes Teams and clears its cache.", "tab": "Repair", "category": "Microsoft 365", "needs": "user", "changes": "Closes Teams and deletes its cache."},
     {"option": 9, "name": "Repair OneDrive sync", "description": "Restarts or resets the OneDrive client.", "tab": "Repair", "category": "Microsoft 365", "needs": "user", "changes": "Restarts or resets OneDrive."},
     {"option": 12, "name": "Rebuild Outlook data file", "description": "Renames the OST so Outlook downloads it again.", "tab": "Repair", "category": "Microsoft 365", "needs": "user", "changes": "Closes Outlook and renames its OST files."},
