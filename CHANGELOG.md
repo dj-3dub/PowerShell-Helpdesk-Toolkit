@@ -26,7 +26,7 @@ Changes marked **Behaviour change** may affect scripts or habits that relied on 
 - Rewrote this changelog. The previous one described a different project.
 
 ### Fixed
-- **Option 4 (network stack repair)** no longer stops when `netsh int ip reset` exits with an error, which is common on Windows 10 and 11 when one protected registry key denies access. It records netsh's explanation as a warning, then releases and renews the IP address.
+- **Option 4 (network stack repair)** no longer stops when `netsh int ip reset` exits with an error, which is common on Windows 10 and 11 when one protected registry key denies access. It releases and renews the IP address, then finishes with a short note. Any other TCP/IP reset failure is shown as a warning with netsh's explanation.
 
 ## 2026-12-13
 
