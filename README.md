@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 52 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
+  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 53 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
 </p>
 
 <p align="center">
@@ -52,8 +52,8 @@ For when you're already in a console, or prefer the keyboard.
 
 > [!IMPORTANT]
 > **Run each option in the right session.**
-> - **System tools** (options 1, 4, 5, 11, 21, 22, 44, 45, 46, 49, 51 and 52) need an **elevated** PowerShell for some or all of their work.
-> - **User-profile repairs** (options 2, 3, 7, 9, 12, 49) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user (option 49 skips the user's folders instead). Options 33, 42, 47 and 51 also need that session, to read the user's own settings.
+> - **System tools** (options 1, 4, 5, 11, 21, 22, 44, 45, 46, 49, 51, 52 and 53) need an **elevated** PowerShell for some or all of their work.
+> - **User-profile repairs** (options 2, 3, 7, 9, 12, 49) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user (option 49 skips the user's folders instead). Options 33, 42, 47, 51 and 53 also need that session, to read the user's own settings.
 
 ## What it covers
 
@@ -62,7 +62,7 @@ For when you're already in a console, or prefer the keyboard.
 | 🌐 | **Network & VPN** | 4 · 10 · 14 · 16 · 22 · 29 · 35 · 37 | "VPN is up but nothing resolves", slow Wi-Fi, proxy/PAC problems, mapped drives, Citrix gateway reachability |
 | 🔐 | **Identity** | 18 · 19 · 20 · 21 · 33 | Account lockouts and their source, AD unlock and password reset, repeated Microsoft 365 sign-in prompts |
 | 📨 | **Microsoft 365 apps** | 2 · 3 · 8 · 9 · 12 · 51 | Broken Office apps, activation and add-ins, Teams cache, Outlook profile and OST rebuild, OneDrive sync, mailbox quota |
-| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 · 49 · 52 | Antivirus alerts and firewall status, slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space and junk files, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
+| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 · 49 · 52 · 53 | Antivirus alerts and firewall status, a Start menu, taskbar or search that won't work, slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space and junk files, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
 | 🎧 | **Devices** | 42 · 43 · 44 · 48 | Finding a serial number and the right drivers, cameras, microphones and headsets, docks and monitors, battery wear and failing drives |
 | 🖨️ | **Printing** | 1 · 31 | Stuck queues, spooler, ports and drivers |
 | 📦 | **Evidence** | 6 · 50 + log viewers | A summary to paste into the ticket, one ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
@@ -123,6 +123,7 @@ For when you're already in a console, or prefer the keyboard.
 50)  Ticket summary to paste into a ticket
 51)  Check Microsoft Office and optionally repair it
 52)  Antivirus and firewall status
+53)  Start menu, taskbar and search check and repair
  Q)  Quit
 ```
 
@@ -153,7 +154,7 @@ Fix the network first: a broken connection makes every later check fail. Then ru
 
 - **Diagnostics are read-only.** Some offer extra remediation steps (DNS flush, WinHTTP reset, `net use` cleanup, `klist purge`) only if you say yes to a prompt. These are in options 14, 16, 22, 29 and 35. Option 16 only offers the WinHTTP reset when a WinHTTP proxy is set, shows it first, asks again and backs it up to a `.reg` file: many organisations set that proxy on purpose.
 - **Some steps drop the network.** Option 4 and the Wi-Fi remediation in option 22 disconnect remote-control and RDP sessions for a moment. Option 4 asks before it starts, needs an elevated PowerShell, and always renews the IP address once it has released it.
-- **Repairs change things:** options 1, 2, 3, 4, 7, 9, 12, 19, 20, 45 and 49, plus the reset that option 5 and the repair that option 51 offer after their reports. Make sure the user has saved their work. For executives or legal staff, check with their manager first.
+- **Repairs change things:** options 1, 2, 3, 4, 7, 9, 12, 19, 20, 45 and 49, plus the repairs that options 5, 51 and 53 offer after their reports. Make sure the user has saved their work. For executives or legal staff, check with their manager first.
 - **Repairs keep a way back.** The Outlook profile is exported to a `.reg` file before removal. OST files, browser profiles and `SoftwareDistribution` are renamed, not deleted. The exceptions are caches and junk files (options 2, 7 and 49), which are deleted for good.
 - **Shared hosts are respected.** Apps are closed only in the current Windows session, so other users on a Citrix/RDS server keep working.
 - **Preview first.** Run any repair script with `-WhatIf` to see what it would do.
@@ -270,6 +271,19 @@ Elevate to include Defender's detections and exclusions. The report covers:
 - **Firewall:** the settings that apply now for each network type, after Group Policy.
 
 It only reads information. It doesn't scan, update definitions or remove threats. If it lists an active threat, disconnect the PC from the network and call the security team instead of cleaning it yourself: they may need the evidence. It reads only Defender's detections, so check another product's own console for its history.
+
+</details>
+
+<details>
+<summary><b>🖥️ Start menu, taskbar and search (option 53)</b></summary>
+
+Run it in the affected user's own session. The report checks the services and app packages behind the Start menu and search, recent crashes, updates waiting for a restart, and apps such as ExplorerPatcher or Start11 that often break the taskbar after a Windows update. Then choose:
+
+- **E, restart Explorer:** restarts the taskbar and Start menu in this session. File Explorer windows close and file copies in progress stop, so ask the user first. Other apps stay open.
+- **S, restart Windows Search:** needs an elevated PowerShell. It won't enable a service that is disabled, because that may be on purpose.
+- **R, rebuild the search index:** opens Indexing Options, where you choose **Advanced**, then **Rebuild**. A rebuild can take up to 24 hours, and Windows and Outlook searches can miss items until it finishes.
+
+The toolkit doesn't reinstall Start menu packages. If one is missing, follow [Microsoft's Start menu guide](https://learn.microsoft.com/en-us/troubleshoot/windows-client/shell-experience/troubleshoot-start-menu-errors).
 
 </details>
 
