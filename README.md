@@ -313,10 +313,6 @@ GitHub Actions runs the tests and PSScriptAnalyzer on every push to `main` and e
 
 After changing the menu, `gui/tools.json` or `gui/themes.json`, rebuild the README images with PowerShell 7: `./docs/images/Build-Images.ps1`. A test fails if the README or banner no longer matches the menu.
 
-## Credits
-
-The window's tabbed, pick-and-run layout was inspired by [WinUtil](https://github.com/ChrisTitusTech/winutil) by Chris Titus Tech. No WinUtil code or artwork is used.
-
 ## Author
 
 **Tim Heverin** · [LinkedIn](https://www.linkedin.com/in/tim-heverin/)
