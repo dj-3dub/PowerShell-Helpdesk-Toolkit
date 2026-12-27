@@ -730,6 +730,18 @@ function Invoke-BatteryAndDrive { Invoke-TicketTool 'Test-BatteryAndDrive.ps1' }
 function Invoke-DomainTrust { Invoke-TicketTool 'Test-DomainTrust.ps1' }
 function Invoke-UserProfile { Invoke-TicketTool 'Test-UserProfile.ps1' @{ Hours = Read-LookbackHours 168 } }
 
+function Invoke-SerialAndDrivers {
+    $params = @{}
+    $serial = "$(Read-Host 'Serial number (leave blank for this PC)')".Trim()
+    if ($serial) {
+        $params.SerialNumber = $serial
+        $params.Manufacturer = "$(Read-Host 'Maker, such as Dell, HP or Lenovo')".Trim()
+    }
+    $open = Read-Host "Open the maker's driver page and copy the serial number or model? (Y/N, default N)"
+    if ($open -match '^[Yy]') { $params.Open = $true }
+    Invoke-TicketTool 'Get-SerialAndDrivers.ps1' $params
+}
+
 function Invoke-RepairSystemFiles {
     Write-Host "This scans Windows and repairs damaged system files. It can take 30 minutes or more." -ForegroundColor Yellow
     Write-Host "Keep the PC plugged in, and don't close this window while it runs." -ForegroundColor Yellow
@@ -793,6 +805,7 @@ function Show-Menu {
     Write-Host "45)  Repair Windows system files (DISM and SFC)"
     Write-Host "46)  Domain trust, clock and certificates"
     Write-Host "47)  Missing desktop, files or settings (Windows profile)"
+    Write-Host "48)  Serial number and driver lookup"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -845,6 +858,7 @@ $menuActions = @{
     '45' = 'Invoke-RepairSystemFiles'
     '46' = 'Invoke-DomainTrust'
     '47' = 'Invoke-UserProfile'
+    '48' = 'Invoke-SerialAndDrivers'
 }
 
 function Invoke-MenuOption([string]$Choice) {
@@ -864,7 +878,7 @@ function Invoke-MenuOption([string]$Choice) {
 if ($Option) {
     $choices = @($Option.Split(','))
     $unknown = @($choices | Where-Object { -not $menuActions.ContainsKey($_) })
-    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-47." }
+    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-48." }
     $position = 0
     foreach ($choice in $choices) {
         $position++
@@ -889,7 +903,7 @@ do {
     if ($menuActions.ContainsKey($choice)) {
         Invoke-MenuOption $choice
     } else {
-        Write-Host "Invalid selection. Choose 1-47 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-48 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)
