@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 46 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
+  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 47 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
 </p>
 
 <p align="center">
@@ -53,7 +53,7 @@ For when you're already in a console, or prefer the keyboard.
 > [!IMPORTANT]
 > **Run each option in the right session.**
 > - **System tools** (options 1, 4, 5, 11, 21, 22, 44, 45 and 46) need an **elevated** PowerShell for some or all of their work.
-> - **User-profile repairs** (options 2, 3, 7, 9, 12) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user. Options 33 and 42 also need that session, to read the user's own settings.
+> - **User-profile repairs** (options 2, 3, 7, 9, 12) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user. Options 33, 42 and 47 also need that session, to read the user's own settings.
 
 ## What it covers
 
@@ -62,7 +62,7 @@ For when you're already in a console, or prefer the keyboard.
 | 🌐 | **Network & VPN** | 4 · 10 · 14 · 16 · 22 · 29 · 35 · 37 | "VPN is up but nothing resolves", slow Wi-Fi, proxy/PAC problems, mapped drives, Citrix gateway reachability |
 | 🔐 | **Identity** | 18 · 19 · 20 · 21 · 33 | Account lockouts and their source, AD unlock and password reset, repeated Microsoft 365 sign-in prompts |
 | 📨 | **Microsoft 365 apps** | 2 · 3 · 8 · 9 · 12 | Teams cache, Outlook profile and OST rebuild, OneDrive sync, mailbox quota |
-| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 | Slow PCs, crashes and blue screens, failed updates, low disk space, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
+| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 | Slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
 | 🎧 | **Devices** | 42 · 43 · 44 | Cameras, microphones and headsets, docks and monitors, battery wear and failing drives |
 | 🖨️ | **Printing** | 1 · 31 | Stuck queues, spooler, ports and drivers |
 | 📦 | **Evidence** | 6 + log viewers | One ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
@@ -117,6 +117,7 @@ For when you're already in a console, or prefer the keyboard.
 44)  Battery and drive health
 45)  Repair Windows system files (DISM and SFC)
 46)  Domain trust, clock and certificates
+47)  Missing desktop, files or settings (Windows profile)
  Q)  Quit
 ```
 
@@ -212,6 +213,20 @@ Each report starts with its findings, then lists anything it could not check, th
 - **44, battery and drive health:** elevate to include drive wear and error counters. Not every drive reports them.
 - **45, repair Windows system files:** scans the component store, repairs it if needed, then runs SFC. Needs an elevated PowerShell, and may need Windows Update or WSUS for repair files. It stops first if Windows is waiting for a restart.
 - **46, domain trust, clock and certificates:** elevate to test the trust, and connect to the office network or VPN first. It suggests fixes but doesn't make them.
+
+</details>
+
+<details>
+<summary><b>🖥️ Missing desktop, files or settings (option 47)</b></summary>
+
+Run it in the affected user's own session, before they sign out: Windows deletes a temporary profile at sign-out, along with anything saved in it. The report looks for:
+
+- **Temporary or damaged profiles**, including ones Windows set aside with a `.bak` registry entry, and where the original files are.
+- **Duplicate profile folders** such as `jdoe` and `jdoe.CONTOSO`, which can appear after a domain or Entra move.
+- **Personal folders in the wrong place:** Desktop, Documents, Pictures and Downloads that point to a missing folder or unreachable server, or that are empty while OneDrive or the local profile has files.
+- **Recent profile errors** in the Application log, 7 days back by default.
+
+It only reads information, and it counts files without opening them. It doesn't repair the profile. Back up the user's folder before editing `ProfileList`.
 
 </details>
 

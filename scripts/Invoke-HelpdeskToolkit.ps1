@@ -728,6 +728,7 @@ function Invoke-AudioVideoDevices { Invoke-TicketTool 'Test-AudioVideoDevices.ps
 function Invoke-DockAndDisplay { Invoke-TicketTool 'Test-DockAndDisplay.ps1' @{ Hours = Read-LookbackHours 24 } }
 function Invoke-BatteryAndDrive { Invoke-TicketTool 'Test-BatteryAndDrive.ps1' }
 function Invoke-DomainTrust { Invoke-TicketTool 'Test-DomainTrust.ps1' }
+function Invoke-UserProfile { Invoke-TicketTool 'Test-UserProfile.ps1' @{ Hours = Read-LookbackHours 168 } }
 
 function Invoke-RepairSystemFiles {
     Write-Host "This scans Windows and repairs damaged system files. It can take 30 minutes or more." -ForegroundColor Yellow
@@ -791,6 +792,7 @@ function Show-Menu {
     Write-Host "44)  Battery and drive health"
     Write-Host "45)  Repair Windows system files (DISM and SFC)"
     Write-Host "46)  Domain trust, clock and certificates"
+    Write-Host "47)  Missing desktop, files or settings (Windows profile)"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -842,6 +844,7 @@ $menuActions = @{
     '44' = 'Invoke-BatteryAndDrive'
     '45' = 'Invoke-RepairSystemFiles'
     '46' = 'Invoke-DomainTrust'
+    '47' = 'Invoke-UserProfile'
 }
 
 function Invoke-MenuOption([string]$Choice) {
@@ -861,7 +864,7 @@ function Invoke-MenuOption([string]$Choice) {
 if ($Option) {
     $choices = @($Option.Split(','))
     $unknown = @($choices | Where-Object { -not $menuActions.ContainsKey($_) })
-    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-46." }
+    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-47." }
     $position = 0
     foreach ($choice in $choices) {
         $position++
@@ -886,7 +889,7 @@ do {
     if ($menuActions.ContainsKey($choice)) {
         Invoke-MenuOption $choice
     } else {
-        Write-Host "Invalid selection. Choose 1-46 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-47 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)
