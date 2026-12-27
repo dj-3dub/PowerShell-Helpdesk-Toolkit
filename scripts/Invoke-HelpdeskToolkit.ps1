@@ -768,6 +768,16 @@ function Invoke-ClearJunkFiles {
     Invoke-TicketTool 'Clear-JunkFiles.ps1' $params
 }
 
+function Invoke-TicketSummary {
+    $params = @{}
+    $problem = "$(Read-Host 'What is the problem, in a few words? (optional)')".Trim()
+    if ($problem) { $params.Problem = $problem }
+    $params.Hours = Read-LookbackHours 24
+    $copy = Read-Host "Copy the summary to the clipboard? (Y/N, default Y)"
+    if ($copy -notmatch '^[Nn]') { $params.Copy = $true }
+    Invoke-TicketTool 'Get-TicketSummary.ps1' $params
+}
+
 function Show-Menu {
     Clear-Host
     Write-Host "==========================================" -ForegroundColor Cyan
@@ -823,6 +833,7 @@ function Show-Menu {
     Write-Host "47)  Missing desktop, files or settings (Windows profile)"
     Write-Host "48)  Serial number and driver lookup"
     Write-Host "49)  Clear junk files (temp files and browser caches)"
+    Write-Host "50)  Ticket summary to paste into a ticket"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -877,6 +888,7 @@ $menuActions = @{
     '47' = 'Invoke-UserProfile'
     '48' = 'Invoke-SerialAndDrivers'
     '49' = 'Invoke-ClearJunkFiles'
+    '50' = 'Invoke-TicketSummary'
 }
 
 function Invoke-MenuOption([string]$Choice) {
@@ -896,7 +908,7 @@ function Invoke-MenuOption([string]$Choice) {
 if ($Option) {
     $choices = @($Option.Split(','))
     $unknown = @($choices | Where-Object { -not $menuActions.ContainsKey($_) })
-    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-49." }
+    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-50." }
     $position = 0
     foreach ($choice in $choices) {
         $position++
@@ -921,7 +933,7 @@ do {
     if ($menuActions.ContainsKey($choice)) {
         Invoke-MenuOption $choice
     } else {
-        Write-Host "Invalid selection. Choose 1-49 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-50 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)

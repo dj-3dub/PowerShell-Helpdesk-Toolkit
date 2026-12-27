@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 49 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
+  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 50 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
 </p>
 
 <p align="center">
@@ -65,7 +65,7 @@ For when you're already in a console, or prefer the keyboard.
 | 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 · 49 | Slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space and junk files, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
 | 🎧 | **Devices** | 42 · 43 · 44 · 48 | Finding a serial number and the right drivers, cameras, microphones and headsets, docks and monitors, battery wear and failing drives |
 | 🖨️ | **Printing** | 1 · 31 | Stuck queues, spooler, ports and drivers |
-| 📦 | **Evidence** | 6 + log viewers | One ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
+| 📦 | **Evidence** | 6 · 50 + log viewers | A summary to paste into the ticket, one ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
 
 <details>
 <summary><b>See the full menu</b></summary>
@@ -120,6 +120,7 @@ For when you're already in a console, or prefer the keyboard.
 47)  Missing desktop, files or settings (Windows profile)
 48)  Serial number and driver lookup
 49)  Clear junk files (temp files and browser caches)
+50)  Ticket summary to paste into a ticket
  Q)  Quit
 ```
 
@@ -137,7 +138,7 @@ flowchart LR
     S -- "Slow or crashing" --> PC["🖥️ Windows health<br/>41 · 40 · 39, then 45"]
     S -- "Camera, dock or battery" --> DEV["🎧 Devices<br/>42 · 43 · 44"]
     S -- "An app or printer" --> APP["📨 🖨️ Apps & printing<br/>diagnose, then repair"]
-    NET --> EV["📦 Option 6<br/>ZIP for escalation"]
+    NET --> EV["📦 Evidence<br/>50 for the ticket, 6 to escalate"]
     ID --> EV
     PC --> EV
     DEV --> EV
@@ -238,6 +239,19 @@ It only reads information, and it counts files without opening them. It doesn't 
 Leave the serial number blank to read this PC. The report gives the maker, model, serial number, BIOS version and installed driver versions, and links to the maker's driver page. Devices that need a driver are listed with their hardware ID and a Microsoft Update Catalog search. To find the page for another PC, enter its serial number and maker.
 
 Answer **Y** to open the maker's page with the serial number (or the model, for makers that search by model) on the clipboard, ready to paste. The toolkit doesn't send the serial number anywhere itself, and it doesn't download or install drivers. Pages are listed for Dell, Lenovo, HP, Microsoft Surface, ASUS, Acer, MSI and Dynabook.
+
+</details>
+
+<details>
+<summary><b>📦 Ticket summary (option 50)</b></summary>
+
+Run it last, with the same ticket ID you used for the other tools. It puts one block of text on the clipboard, ready to paste:
+
+- **Findings first:** low disk space, a restart that is needed or overdue, no usable network address, blue screens, sudden shutdowns, failed updates, and apps that keep crashing.
+- **Key facts:** model, serial number, signed-in user, Windows version, last restart, memory, disk and IP addresses.
+- **Work done:** toolkit options run on this PC, 24 hours back by default, and the reports saved for this ticket with their findings.
+
+The list of options comes from the audit log, which doesn't record ticket IDs, so it can include work for another ticket. "Finished" means the tool ran to the end, not that it fixed the problem. The summary contains the user's name, serial number and IP addresses, so check it before sending it outside your organization.
 
 </details>
 

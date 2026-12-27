@@ -288,14 +288,18 @@ function Write-HelpdeskReport {
         [Parameter(Mandatory = $true)][string]$Name,
         [Parameter(Mandatory = $true)][string]$Title,
         [string]$TicketId,
+        [string]$Problem,
         [string[]]$Finding = @(),
         [string[]]$Skipped = @(),
-        [string[]]$Detail = @()
+        [string[]]$Detail = @(),
+        # Also returns the report text.
+        [switch]$PassThru
     )
 
     $now = Get-Date
     $lines = @("$Title on $([Environment]::MachineName) at $($now.ToString('yyyy-MM-dd HH:mm:ss'))")
     if ($TicketId) { $lines += "Ticket: $TicketId" }
+    if ($Problem) { $lines += "Problem: $Problem" }
     $lines += '', 'Findings'
     if ($Finding.Count) { $lines += $Finding | ForEach-Object { "- $_" } }
     elseif ($Skipped.Count) { $lines += '- No problems found in the checks that finished. Some did not; see below.' }
@@ -312,4 +316,5 @@ function Write-HelpdeskReport {
     $report = Join-Path $directory "$file.txt"
     $lines | Out-File -LiteralPath $report -Encoding UTF8 -WhatIf:$false
     Write-Host "Report saved to $report"
+    if ($PassThru) { $lines }
 }
