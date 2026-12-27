@@ -2,7 +2,7 @@ Describe 'Device and Windows health tools' {
     BeforeAll {
         $scripts = Join-Path $TestDrive 'kit/scripts'
         $null = New-Item $scripts -ItemType Directory -Force
-        foreach ($file in 'Common', 'Test-CrashHistory', 'Test-PerformanceNow', 'Test-AudioVideoDevices', 'Test-DockAndDisplay', 'Test-BatteryAndDrive', 'Repair-SystemFiles', 'Test-DomainTrust', 'Test-UserProfile', 'Invoke-HelpdeskToolkit') {
+        foreach ($file in 'Common', 'Test-CrashHistory', 'Test-PerformanceNow', 'Test-AudioVideoDevices', 'Test-DockAndDisplay', 'Test-BatteryAndDrive', 'Repair-SystemFiles', 'Test-DomainTrust', 'Test-UserProfile', 'Get-SerialAndDrivers', 'Invoke-HelpdeskToolkit') {
             Copy-Item (Join-Path $PSScriptRoot "../scripts/$file.ps1") $scripts
         }
         # The real helpers, with Windows itself replaced by the data in $fake.
@@ -430,9 +430,79 @@ function Get-HelpdeskRegistrySubkey([string]$Path) { if ($fake.Subkeys[$Path]) {
         }
     }
 
+    Context 'Option 48: serial number and drivers' {
+        BeforeEach {
+            $opened = @{ Url = ''; Copied = '' }
+            function Start-Process($FilePath) { $opened.Url = $FilePath }
+            function Set-Clipboard($Value) { $opened.Copied = $Value }
+            $fake.Cim = @{
+                Win32_ComputerSystem = [pscustomobject]@{ Manufacturer = 'Dell Inc.'; Model = 'Latitude 7440'; SystemSKUNumber = '0C1A' }
+                Win32_BIOS = [pscustomobject]@{ SerialNumber = 'ABC1234 '; SMBIOSBIOSVersion = '1.9.0'; ReleaseDate = [datetime]'2026-03-01' }
+                Win32_SystemEnclosure = [pscustomobject]@{ SerialNumber = 'CASE1' }
+                Win32_BaseBoard = [pscustomobject]@{ SerialNumber = '/BOARD1/' }
+                Win32_OperatingSystem = [pscustomobject]@{ Caption = 'Windows 11 Pro'; BuildNumber = '26100'; OSArchitecture = '64-bit' }
+                Win32_PnPSignedDriver = @(
+                    [pscustomobject]@{ DeviceClass = 'NET'; DeviceName = 'Intel Wi-Fi'; DriverProviderName = 'Intel'; DriverVersion = '23.1'; DriverDate = [datetime]'2026-01-02' }
+                    [pscustomobject]@{ DeviceClass = 'NET'; DeviceName = 'WAN Miniport'; DriverProviderName = 'Microsoft'; DriverVersion = '10'; DriverDate = $null }
+                )
+            }
+        }
+        It 'shows the serial number, driver page and installed drivers, and opens nothing by itself' {
+            $report = Invoke-Tool 'Get-SerialAndDrivers'
+            $report | Should -Match 'Dell Inc\. Latitude 7440: serial number ABC1234\.'
+            $report | Should -Match 'dell\.com/support/drivers - search there by service tag: ABC1234\.'
+            $report | Should -Match 'Intel Wi-Fi  23\.1  2026-01-02'
+            $report | Should -Not -Match 'WAN Miniport|Could not check'
+            $opened.Url | Should -Be ''
+        }
+        It 'gives a hardware ID and catalog link for a device without a driver, but not a disabled one' {
+            $missing = New-Device $null $null 28 'PCI\X\1' | Add-Member -NotePropertyName HardwareID -NotePropertyValue @('PCI\VEN_8086&DEV_15F3&SUBSYS_1&REV_03') -PassThru
+            $disabled = New-Device 'Old card' 'NET' 22 | Add-Member -NotePropertyName HardwareID -NotePropertyValue $null -PassThru
+            $fake.Cim.Win32_PnPEntity = @($missing, $disabled)
+            $report = Invoke-Tool 'Get-SerialAndDrivers'
+            $report | Should -Match 'Unknown device has no driver installed \(code 28\)'
+            $report | Should -Match 'q=PCI%5CVEN_8086%26DEV_15F3\s'
+            $report | Should -Not -Match 'Old card'
+        }
+        It 'skips placeholder serial numbers and never offers the motherboard number' {
+            $fake.Cim.Win32_BIOS.SerialNumber = 'To be filled by O.E.M.'
+            $fake.Cim.Win32_SystemEnclosure.SerialNumber = 'Default string'
+            $report = Invoke-Tool 'Get-SerialAndDrivers'
+            $report | Should -Match 'no serial number found'
+            $report | Should -Match 'Motherboard serial number: /BOARD1/'
+        }
+        It 'uses the Lenovo name, and the model for makers that search by it' {
+            $fake.Cim.Win32_ComputerSystem = [pscustomobject]@{ Manufacturer = 'LENOVO'; Model = '21HD'; SystemSKUNumber = '' }
+            $fake.Cim.Win32_ComputerSystemProduct = [pscustomobject]@{ Version = 'ThinkPad T14' }
+            Invoke-Tool 'Get-SerialAndDrivers' | Should -Match 'LENOVO ThinkPad T14 \(21HD\): serial number ABC1234'
+            Get-ChildItem (Join-Path $TestDrive 'kit') -Recurse -Filter '*_T1.txt' | Remove-Item
+            $fake.Cim.Win32_ComputerSystem = [pscustomobject]@{ Manufacturer = 'Microsoft Corporation'; Model = 'Surface Laptop 5'; SystemSKUNumber = '' }
+            $null = Invoke-Tool 'Get-SerialAndDrivers' @{ Open = $true }
+            $opened.Copied | Should -Be 'Surface Laptop 5'
+        }
+        It 'does not send a virtual machine to a PC maker' {
+            $fake.Cim.Win32_ComputerSystem = [pscustomobject]@{ Manufacturer = 'Microsoft Corporation'; Model = 'Virtual Machine'; SystemSKUNumber = '' }
+            $report = Invoke-Tool 'Get-SerialAndDrivers' @{ Open = $true }
+            $report | Should -Match 'This is a virtual machine'
+            $report | Should -Not -Match 'support\.microsoft\.com'
+            $opened.Url | Should -Be ''
+        }
+        It 'looks up another PC without reading this one' {
+            $fake.Broken = @($fake.Cim.Keys) + 'Win32_PnPEntity'
+            $report = Invoke-Tool 'Get-SerialAndDrivers' @{ SerialNumber = '5CD1234XYZ'; Manufacturer = 'hp'; Open = $true }
+            $report | Should -Match 'hp: serial number 5CD1234XYZ'
+            $report | Should -Not -Match 'Could not check|Latitude'
+            $opened.Url | Should -Be 'https://support.hp.com/us-en/drivers'
+            $opened.Copied | Should -Be '5CD1234XYZ'
+        }
+        It 'lists every driver page when the maker is not known' {
+            Invoke-Tool 'Get-SerialAndDrivers' @{ SerialNumber = 'X1' } | Should -Match '(?s)maker is not known.+Lenovo: https'
+        }
+    }
+
     It 'runs option <option> from the menu with its ticket ID' -ForEach @(
         @{ option = 40; file = 'Test-CrashHistory' }, @{ option = 41; file = 'Test-PerformanceNow' }, @{ option = 42; file = 'Test-AudioVideoDevices' }, @{ option = 43; file = 'Test-DockAndDisplay' }
-        @{ option = 44; file = 'Test-BatteryAndDrive' }, @{ option = 45; file = 'Repair-SystemFiles' }, @{ option = 46; file = 'Test-DomainTrust' }, @{ option = 47; file = 'Test-UserProfile' }
+        @{ option = 44; file = 'Test-BatteryAndDrive' }, @{ option = 45; file = 'Repair-SystemFiles' }, @{ option = 46; file = 'Test-DomainTrust' }, @{ option = 47; file = 'Test-UserProfile' }, @{ option = 48; file = 'Get-SerialAndDrivers' }
     ) {
         $kit = Join-Path $TestDrive "menu$option/scripts"
         $null = New-Item $kit -ItemType Directory -Force

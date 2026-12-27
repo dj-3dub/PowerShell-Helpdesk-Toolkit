@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 47 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
+  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 48 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
 </p>
 
 <p align="center">
@@ -63,7 +63,7 @@ For when you're already in a console, or prefer the keyboard.
 | 🔐 | **Identity** | 18 · 19 · 20 · 21 · 33 | Account lockouts and their source, AD unlock and password reset, repeated Microsoft 365 sign-in prompts |
 | 📨 | **Microsoft 365 apps** | 2 · 3 · 8 · 9 · 12 | Teams cache, Outlook profile and OST rebuild, OneDrive sync, mailbox quota |
 | 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 | Slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
-| 🎧 | **Devices** | 42 · 43 · 44 | Cameras, microphones and headsets, docks and monitors, battery wear and failing drives |
+| 🎧 | **Devices** | 42 · 43 · 44 · 48 | Finding a serial number and the right drivers, cameras, microphones and headsets, docks and monitors, battery wear and failing drives |
 | 🖨️ | **Printing** | 1 · 31 | Stuck queues, spooler, ports and drivers |
 | 📦 | **Evidence** | 6 + log viewers | One ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
 
@@ -118,6 +118,7 @@ For when you're already in a console, or prefer the keyboard.
 45)  Repair Windows system files (DISM and SFC)
 46)  Domain trust, clock and certificates
 47)  Missing desktop, files or settings (Windows profile)
+48)  Serial number and driver lookup
  Q)  Quit
 ```
 
@@ -227,6 +228,15 @@ Run it in the affected user's own session, before they sign out: Windows deletes
 - **Recent profile errors** in the Application log, 7 days back by default.
 
 It only reads information, and it counts files without opening them. It doesn't repair the profile. Back up the user's folder before editing `ProfileList`.
+
+</details>
+
+<details>
+<summary><b>🎧 Serial number and driver lookup (option 48)</b></summary>
+
+Leave the serial number blank to read this PC. The report gives the maker, model, serial number, BIOS version and installed driver versions, and links to the maker's driver page. Devices that need a driver are listed with their hardware ID and a Microsoft Update Catalog search. To find the page for another PC, enter its serial number and maker.
+
+Answer **Y** to open the maker's page with the serial number (or the model, for makers that search by model) on the clipboard, ready to paste. The toolkit doesn't send the serial number anywhere itself, and it doesn't download or install drivers. Pages are listed for Dell, Lenovo, HP, Microsoft Surface, ASUS, Acer, MSI and Dynabook.
 
 </details>
 
