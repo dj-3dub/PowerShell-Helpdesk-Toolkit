@@ -43,7 +43,6 @@ Describe 'Helpdesk diagnostics and auditing' {
     It 'stops at failing network command <step> and records its exit code' -ForEach @(
         @{ step = 'ipconfig /flushdns'; count = 1 }
         @{ step = 'netsh winsock reset'; count = 2 }
-        @{ step = 'netsh int ip reset'; count = 3 }
     ) {
         $calls = [Collections.Generic.List[string]]::new()
         $failingCommand = $step
@@ -60,10 +59,11 @@ Describe 'Helpdesk diagnostics and auditing' {
     }
 
     It 'finishes with a warning when <step> reports a failure' -ForEach @(
+        @{ step = 'netsh int ip reset' }
         @{ step = 'ipconfig /release' }
         @{ step = 'ipconfig /renew' }
     ) {
-        # Either command fails when any one adapter does, so the repair carries on and renews.
+        # These can fail for one adapter or component only, so the repair carries on and renews.
         $calls = [Collections.Generic.List[string]]::new()
         $failingCommand = $step
         function Record-Step($command) {

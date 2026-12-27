@@ -64,6 +64,24 @@ function Write-AuditLog($Severity, $Action, $Message, $Details) {
             $global:FixtureAudit | Should -HaveCount 1
             $global:FixtureAudit[0] | Should -Match '^INFO\|RepairNetworkStack'
         }
+        It 'carries on and records why when the TCP/IP reset partly fails' {
+            $global:FixtureExitCodes['netsh int ip reset'] = 1
+            function netsh {
+                $line = "netsh " + ($args -join ' ')
+                Invoke-FixtureCommand $line
+                if ($line -eq 'netsh int ip reset') {
+                    'Resetting Interface, OK!'
+                    'Resetting , failed.'
+                    'Access is denied.'
+                    ''
+                }
+            }
+            & (Join-Path $scripts 'Repair-NetworkStack.ps1') 3>$null
+            $global:FixtureCalls | Should -HaveCount 5
+            $global:FixtureCalls[-1] | Should -Be 'ipconfig /renew'
+            $global:FixtureAudit | Should -HaveCount 1
+            $global:FixtureAudit[0] | Should -Match '^WARNING\|RepairNetworkStack\|.*netsh int ip reset exited with code 1\. Output: Resetting , failed\. Access is denied\.$'
+        }
         It 'stops before releasing the address when the Winsock reset fails' {
             $global:FixtureExitCodes['netsh winsock reset'] = 1
             { & (Join-Path $scripts 'Repair-NetworkStack.ps1') } | Should -Throw '*winsock reset failed*'
