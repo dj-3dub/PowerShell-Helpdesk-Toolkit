@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 51 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
+  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 52 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@ For when you're already in a console, or prefer the keyboard.
 
 > [!IMPORTANT]
 > **Run each option in the right session.**
-> - **System tools** (options 1, 4, 5, 11, 21, 22, 44, 45, 46, 49 and 51) need an **elevated** PowerShell for some or all of their work.
+> - **System tools** (options 1, 4, 5, 11, 21, 22, 44, 45, 46, 49, 51 and 52) need an **elevated** PowerShell for some or all of their work.
 > - **User-profile repairs** (options 2, 3, 7, 9, 12, 49) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user (option 49 skips the user's folders instead). Options 33, 42, 47 and 51 also need that session, to read the user's own settings.
 
 ## What it covers
@@ -62,7 +62,7 @@ For when you're already in a console, or prefer the keyboard.
 | 🌐 | **Network & VPN** | 4 · 10 · 14 · 16 · 22 · 29 · 35 · 37 | "VPN is up but nothing resolves", slow Wi-Fi, proxy/PAC problems, mapped drives, Citrix gateway reachability |
 | 🔐 | **Identity** | 18 · 19 · 20 · 21 · 33 | Account lockouts and their source, AD unlock and password reset, repeated Microsoft 365 sign-in prompts |
 | 📨 | **Microsoft 365 apps** | 2 · 3 · 8 · 9 · 12 · 51 | Broken Office apps, activation and add-ins, Teams cache, Outlook profile and OST rebuild, OneDrive sync, mailbox quota |
-| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 · 49 | Slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space and junk files, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
+| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 · 49 · 52 | Antivirus alerts and firewall status, slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space and junk files, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
 | 🎧 | **Devices** | 42 · 43 · 44 · 48 | Finding a serial number and the right drivers, cameras, microphones and headsets, docks and monitors, battery wear and failing drives |
 | 🖨️ | **Printing** | 1 · 31 | Stuck queues, spooler, ports and drivers |
 | 📦 | **Evidence** | 6 · 50 + log viewers | A summary to paste into the ticket, one ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
@@ -122,6 +122,7 @@ For when you're already in a console, or prefer the keyboard.
 49)  Clear junk files (temp files and browser caches)
 50)  Ticket summary to paste into a ticket
 51)  Check Microsoft Office and optionally repair it
+52)  Antivirus and firewall status
  Q)  Quit
 ```
 
@@ -254,6 +255,21 @@ The report shows the installed Office products, version, update channel, activat
 Repairs need an elevated PowerShell. Activation and personal add-ins belong to the user, so if you elevate with a separate admin account, run the option once in the user's own session as well. Neither repair starts while an Office app is open in any session, because closing apps by force loses unsaved work.
 
 Microsoft's repair window shows whether the repair worked. The toolkit waits for it to end but can't confirm the result, so open the affected app afterwards. A repair rarely fixes activation or a bad add-in: check those parts of the report first. Older MSI and Microsoft Store versions of Office are repaired from Windows Settings instead.
+
+</details>
+
+<details>
+<summary><b>🖥️ Antivirus and firewall status (option 52)</b></summary>
+
+Elevate to include Defender's detections and exclusions. The report covers:
+
+- **Microsoft Defender:** whether it is protecting the PC, the age of its definitions, tamper protection and the last scans.
+- **Other antivirus** registered with Windows. Defender normally steps back while another product is on, so that isn't reported as a problem. Windows Server doesn't keep this list.
+- **Detections** from the last 30 days by default, including any that Defender didn't confirm as cleaned.
+- **Exclusions**, with a warning for very broad ones such as a whole drive.
+- **Firewall:** the settings that apply now for each network type, after Group Policy.
+
+It only reads information. It doesn't scan, update definitions or remove threats. If it lists an active threat, disconnect the PC from the network and call the security team instead of cleaning it yourself: they may need the evidence. It reads only Defender's detections, so check another product's own console for its history.
 
 </details>
 
