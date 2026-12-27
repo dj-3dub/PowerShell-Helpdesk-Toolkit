@@ -711,6 +711,34 @@ function Invoke-CDriveSpace {
     & (Join-Path $scriptDir 'Test-CDriveSpace.ps1') @params
 }
 
+function Read-LookbackHours([int]$Default) {
+    $answer = Read-Host "Look back how many hours? (default $Default)"
+    if ($answer -match '^\d{1,4}$') { [Math]::Min(8760, [Math]::Max(1, [int]$answer)) } else { $Default }
+}
+
+function Invoke-TicketTool([string]$Name, [hashtable]$Parameters = @{}) {
+    $ticket = Read-TicketId
+    if ($ticket) { $Parameters.TicketId = $ticket.Trim() }
+    & (Join-Path $scriptDir $Name) @Parameters
+}
+
+function Invoke-CrashHistory { Invoke-TicketTool 'Test-CrashHistory.ps1' @{ Hours = Read-LookbackHours 168 } }
+function Invoke-PerformanceNow { Invoke-TicketTool 'Test-PerformanceNow.ps1' }
+function Invoke-AudioVideoDevices { Invoke-TicketTool 'Test-AudioVideoDevices.ps1' }
+function Invoke-DockAndDisplay { Invoke-TicketTool 'Test-DockAndDisplay.ps1' @{ Hours = Read-LookbackHours 24 } }
+function Invoke-BatteryAndDrive { Invoke-TicketTool 'Test-BatteryAndDrive.ps1' }
+function Invoke-DomainTrust { Invoke-TicketTool 'Test-DomainTrust.ps1' }
+
+function Invoke-RepairSystemFiles {
+    Write-Host "This scans Windows and repairs damaged system files. It can take 30 minutes or more." -ForegroundColor Yellow
+    Write-Host "Keep the PC plugged in, and don't close this window while it runs." -ForegroundColor Yellow
+    $confirm = Read-Host "Continue? (Y/N, default N)"
+    if ($confirm -notmatch '^[Yy]') {
+        throw [OperationCanceledException]::new("Cancelled by operator.")
+    }
+    Invoke-TicketTool 'Repair-SystemFiles.ps1'
+}
+
 function Show-Menu {
     Clear-Host
     Write-Host "==========================================" -ForegroundColor Cyan
@@ -756,6 +784,13 @@ function Show-Menu {
     Write-Host "37)  Citrix Gateway & M365 Endpoint Diagnostics"
     Write-Host "38)  Intune app install and Autopilot setup diagnostics"
     Write-Host "39)  Diagnose low free space on C:"
+    Write-Host "40)  Crashes and blue screens"
+    Write-Host "41)  What's slowing this PC now"
+    Write-Host "42)  Camera, microphone and headset check"
+    Write-Host "43)  Docks, monitors and USB devices"
+    Write-Host "44)  Battery and drive health"
+    Write-Host "45)  Repair Windows system files (DISM and SFC)"
+    Write-Host "46)  Domain trust, clock and certificates"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -800,6 +835,13 @@ $menuActions = @{
     '37' = 'Invoke-CitrixM365Diagnostics'
     '38' = 'Invoke-IntuneDiagnostics'
     '39' = 'Invoke-CDriveSpace'
+    '40' = 'Invoke-CrashHistory'
+    '41' = 'Invoke-PerformanceNow'
+    '42' = 'Invoke-AudioVideoDevices'
+    '43' = 'Invoke-DockAndDisplay'
+    '44' = 'Invoke-BatteryAndDrive'
+    '45' = 'Invoke-RepairSystemFiles'
+    '46' = 'Invoke-DomainTrust'
 }
 
 function Invoke-MenuOption([string]$Choice) {
@@ -819,7 +861,7 @@ function Invoke-MenuOption([string]$Choice) {
 if ($Option) {
     $choices = @($Option.Split(','))
     $unknown = @($choices | Where-Object { -not $menuActions.ContainsKey($_) })
-    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-39." }
+    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-46." }
     $position = 0
     foreach ($choice in $choices) {
         $position++
@@ -844,7 +886,7 @@ do {
     if ($menuActions.ContainsKey($choice)) {
         Invoke-MenuOption $choice
     } else {
-        Write-Host "Invalid selection. Choose 1-39 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-46 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)

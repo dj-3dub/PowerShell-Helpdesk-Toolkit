@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 39 menu options across network and VPN, identity, Microsoft 365, endpoint health, printing, and evidence collection" width="900">
+  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 46 menu options across network and VPN, identity, Microsoft 365, endpoint health, printing, and evidence collection" width="900">
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@ To run menu options directly: `.\scripts\Invoke-HelpdeskToolkit.ps1 -Option '37,
 | 🌐 | **Network & VPN** | 4 · 10 · 14 · 16 · 22 · 29 · 35 · 37 | "VPN is up but nothing resolves", slow Wi-Fi, proxy/PAC problems, mapped drives, Citrix gateway reachability |
 | 🔐 | **Identity** | 18 · 19 · 20 · 21 · 33 | Account lockouts and their source, AD unlock and password reset, repeated Microsoft 365 sign-in prompts |
 | 📨 | **Microsoft 365 apps** | 2 · 3 · 8 · 9 · 12 | Teams cache, Outlook profile and OST rebuild, OneDrive sync, mailbox quota |
-| 🖥️ | **Endpoint health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 | Low disk space, failed updates, Intune app installs and Autopilot, BitLocker, slow logons and GPOs, "what changed?" |
+| 🖥️ | **Endpoint health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 42 · 43 · 44 · 45 · 46 | Slow PCs, crashes, headsets and docks, battery wear, domain trust, low disk space, failed updates, Intune app installs and Autopilot, BitLocker, slow logons and GPOs, "what changed?" |
 | 🖨️ | **Printing** | 1 · 31 | Stuck queues, spooler, ports and drivers |
 | 📦 | **Evidence** | 6 + log viewers | One ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
 
@@ -95,6 +95,13 @@ To run menu options directly: `.\scripts\Invoke-HelpdeskToolkit.ps1 -Option '37,
 37)  Citrix Gateway & M365 Endpoint Diagnostics
 38)  Intune app install and Autopilot setup diagnostics
 39)  Diagnose low free space on C:
+40)  Crashes and blue screens
+41)  What's slowing this PC now
+42)  Camera, microphone and headset check
+43)  Docks, monitors and USB devices
+44)  Battery and drive health
+45)  Repair Windows system files (DISM and SFC)
+46)  Domain trust, clock and certificates
  Q)  Quit
 ```
 
@@ -120,7 +127,7 @@ Fix the network first: a broken connection makes every later check fail. Then ru
 
 - **Diagnostics are read-only.** Some offer extra remediation steps (DNS flush, WinHTTP reset, `net use` cleanup, `klist purge`) only if you say yes to a prompt. These are in options 14, 16, 22, 29 and 35. Option 16 only offers the WinHTTP reset when a WinHTTP proxy is set, shows it first, asks again and backs it up to a `.reg` file: many organisations set that proxy on purpose.
 - **Some steps drop the network.** Option 4 and the Wi-Fi remediation in option 22 disconnect remote-control and RDP sessions for a moment. Option 4 asks before it starts, needs an elevated PowerShell, and always renews the IP address once it has released it.
-- **Repairs change things:** options 1, 2, 3, 4, 7, 9, 12, 19 and 20, plus the reset that option 5 offers after its report. Make sure the user has saved their work. For executives or legal staff, check with their manager first.
+- **Repairs change things:** options 1, 2, 3, 4, 7, 9, 12, 19, 20 and 45, plus the reset that option 5 offers after its report. Make sure the user has saved their work. For executives or legal staff, check with their manager first.
 - **Repairs keep a way back.** The Outlook profile is exported to a `.reg` file before removal. OST files, browser profiles and `SoftwareDistribution` are renamed, not deleted.
 - **Shared hosts are respected.** Apps are closed only in the current Windows session, so other users on a Citrix/RDS server keep working.
 - **Preview first.** Run any repair script with `-WhatIf` to see what it would do.
@@ -172,6 +179,21 @@ A normal return means the menu handler finished. Individual probe results, skipp
 </details>
 
 ## Scenario notes
+
+<details>
+<summary><b>🖥️ Slow, crashing or misbehaving PCs (options 40-46)</b></summary>
+
+Each report starts with its findings, then lists anything it could not check, then the evidence. All of these only read information, except option 45.
+
+- **40, crashes and blue screens:** groups app crashes by app and faulting module, names common stop codes, and shows who or what requested each restart. Looks back 7 days by default.
+- **41, what's slowing this PC now:** samples for 30 seconds, so run it while the PC is slow. For longer, run `.\scripts\Test-PerformanceNow.ps1 -Seconds 120`.
+- **42, camera, microphone and headset:** run it in the affected user's own session, because privacy settings belong to the user. It can't see mute buttons, volume, or the device chosen inside Teams.
+- **43, docks, monitors and USB:** lists device faults, connected displays, and devices that disconnected recently and are still missing.
+- **44, battery and drive health:** elevate to include drive wear and error counters. Not every drive reports them.
+- **45, repair Windows system files:** scans the component store, repairs it if needed, then runs SFC. Needs an elevated PowerShell, and may need Windows Update or WSUS for repair files. It stops first if Windows is waiting for a restart.
+- **46, domain trust, clock and certificates:** elevate to test the trust, and connect to the office network or VPN first. It suggests fixes but doesn't make them.
+
+</details>
 
 <details>
 <summary><b>Low free space on C: (option 39)</b></summary>

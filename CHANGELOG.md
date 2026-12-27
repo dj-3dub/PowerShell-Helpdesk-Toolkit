@@ -7,6 +7,13 @@ Changes marked **Behaviour change** may affect scripts or habits that relied on 
 ## Unreleased
 
 ### Added
+- **Option 40: crashes and blue screens.** Stop codes, unexpected shutdowns, requested restarts, hardware errors, and app crashes grouped by faulting module.
+- **Option 41: what's slowing this PC now.** Samples CPU, memory and disk use and names the apps responsible.
+- **Option 42: camera, microphone and headset.** Device faults, disabled microphones, privacy settings and audio services.
+- **Option 43: docks, monitors and USB devices.** Device faults, connected displays and recent disconnects.
+- **Option 44: battery and drive health.** Battery wear, drive health, wear and error counters, and disk errors in the System log.
+- **Option 45: repair Windows system files.** Runs DISM and SFC after a confirmation, and explains the result.
+- **Option 46: domain trust, clock and certificates.** Tests the domain trust and clock, and lists expired or expiring certificates.
 - **Desktop window.** `Start-HelpdeskWindow.ps1` adds tabs, search, ticket presets, light and dark themes and a report list on top of the existing menu options.
 - `Invoke-HelpdeskToolkit.ps1 -Option '14,16' -TicketId INC123` runs menu options in order without showing the menu.
 - `LICENSE` file (MIT), matching the licence stated in the README.
