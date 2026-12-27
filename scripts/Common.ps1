@@ -229,3 +229,87 @@ function Write-AuditLog {
         }
     }
 }
+
+function Get-HelpdeskEvent {
+    # Get-WinEvent treats "nothing found" as an error. Return nothing for that, and throw for
+    # real failures, so a report never shows an unreadable log as a clean one.
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][hashtable]$Filter, [int]$MaxEvents = 500)
+
+    try {
+        Get-WinEvent -FilterHashtable $Filter -MaxEvents $MaxEvents -ErrorAction Stop
+    } catch {
+        if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { throw }
+    }
+}
+
+function Get-HelpdeskEventValue($Record, [int]$Index) {
+    # Reads event data by position, because message text changes with the Windows language.
+    $values = @($Record.Properties)
+    if ($Index -lt $values.Count) { "$($values[$Index].Value)" } else { '' }
+}
+
+function Get-HelpdeskRegistryValue([string]$Path, [string]$Name) {
+    # Returns nothing when the key or value is absent.
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    $property = (Get-ItemProperty -LiteralPath $Path -ErrorAction Stop).PSObject.Properties[$Name]
+    if ($property) { $property.Value }
+}
+
+function Get-HelpdeskRegistrySubkey([string]$Path) {
+    if (Test-Path -LiteralPath $Path) { Get-ChildItem -LiteralPath $Path -ErrorAction Stop | ForEach-Object { $_.PSChildName } }
+}
+
+function Invoke-HelpdeskCommand([string]$Name, [string[]]$Arguments) {
+    # Returns a Windows command's output as text. Windows PowerShell 5.1 would otherwise stop
+    # at the first line a command writes to its error stream.
+    $ErrorActionPreference = 'Continue'
+    & $Name @Arguments 2>&1 | ForEach-Object { "$_" }
+}
+
+function Get-DeviceProblemText([int]$Code) {
+    # Device Manager problem codes.
+    $text = @{
+        1 = 'is not configured correctly'; 3 = 'has a corrupted driver, or the PC is low on memory'; 10 = 'cannot start'
+        12 = 'cannot find enough free resources'; 14 = 'needs a restart to work'; 18 = 'needs its driver reinstalled'
+        19 = 'has damaged registry settings'; 22 = 'is disabled'; 24 = 'is missing or not working properly'
+        28 = 'has no driver installed'; 29 = 'is disabled in firmware'; 31 = 'is not working properly'
+        32 = 'has its driver service disabled'; 37 = 'has a driver that failed to initialize'
+        39 = 'has a missing or corrupted driver'; 43 = 'reported a problem and was stopped'
+        48 = 'has a driver blocked by Windows'; 52 = 'has a driver without a valid signature'
+    }[$Code]
+    if ($text) { "$text (code $Code)" } else { "has a problem (code $Code)" }
+}
+
+function Write-HelpdeskReport {
+    # Shows findings first, then the evidence, and saves the same text as a report.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string]$Title,
+        [string]$TicketId,
+        [string[]]$Finding = @(),
+        [string[]]$Skipped = @(),
+        [string[]]$Detail = @()
+    )
+
+    $now = Get-Date
+    $lines = @("$Title on $([Environment]::MachineName) at $($now.ToString('yyyy-MM-dd HH:mm:ss'))")
+    if ($TicketId) { $lines += "Ticket: $TicketId" }
+    $lines += '', 'Findings'
+    if ($Finding.Count) { $lines += $Finding | ForEach-Object { "- $_" } }
+    elseif ($Skipped.Count) { $lines += '- No problems found in the checks that finished. Some did not; see below.' }
+    else { $lines += '- No problems found.' }
+    if ($Skipped.Count) { $lines += '', 'Could not check'; $lines += $Skipped | ForEach-Object { "- $_" } }
+    if ($Detail.Count) { $lines += ''; $lines += $Detail }
+    $lines | ForEach-Object { Write-Host $_ }
+
+    # -WhatIf on a repair still saves the report of what was checked.
+    $directory = Get-HelpdeskLogDirectory
+    $null = New-Item -Path $directory -ItemType Directory -Force -WhatIf:$false
+    $file = '{0}_{1}_{2}_{3}' -f $Name, [Environment]::MachineName, $now.ToString('yyyyMMdd-HHmmss'), [guid]::NewGuid().ToString('N').Substring(0, 8)
+    if ($TicketId) { $file += "_$TicketId" }
+    $report = Join-Path $directory "$file.txt"
+    $lines | Out-File -LiteralPath $report -Encoding UTF8 -WhatIf:$false
+    Write-Host "Report saved to $report"
+}

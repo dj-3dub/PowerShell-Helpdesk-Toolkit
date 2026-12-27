@@ -16,6 +16,7 @@
     "M365": "#F0A35E",
     "Endpoint": "#4CC38A",
     "Printing": "#E5C07B",
+    "Devices": "#F28FB1",
     "Evidence": "#7FD1D8"
   },
   "Light": {
@@ -35,6 +36,7 @@
     "M365": "#9A4B00",
     "Endpoint": "#19734A",
     "Printing": "#7A5A00",
+    "Devices": "#A62B5B",
     "Evidence": "#0F6B74"
   }
 }
