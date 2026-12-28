@@ -157,7 +157,7 @@ Fix the network first: a broken connection makes every later check fail. Then ru
 - **Diagnostics are read-only.** Some offer extra remediation steps (DNS flush, WinHTTP reset, `net use` cleanup, `klist purge`) only if you say yes to a prompt. These are in options 14, 16, 22, 29 and 35. Option 16 only offers the WinHTTP reset when a WinHTTP proxy is set, shows it first, asks again and backs it up to a `.reg` file: many organisations set that proxy on purpose.
 - **Some steps drop the network.** Option 4 and the Wi-Fi remediation in option 22 disconnect remote-control and RDP sessions for a moment. Option 4 asks before it starts, needs an elevated PowerShell, and always renews the IP address once it has released it.
 - **Repairs change things:** options 1, 2, 3, 4, 7, 9, 12, 19, 20, 45 and 49, plus the repairs that options 5, 51, 53 and 55 offer after their reports. Make sure the user has saved their work. For executives or legal staff, check with their manager first.
-- **Repairs keep a way back.** The Outlook profile is exported to a `.reg` file before removal, and firewall settings to a `.wfw` file before a reset. OST files, browser profiles and `SoftwareDistribution` are renamed, not deleted. The exceptions are caches and junk files (options 2, 7 and 49), which are deleted for good.
+- **Repairs keep a way back.** The Outlook profile is exported to a `.reg` file before removal, and firewall settings to a `.wfw` file before a reset. Policy settings are saved before option 55 removes them. OST files, browser profiles and `SoftwareDistribution` are renamed, not deleted. The exceptions are caches and junk files (options 2, 7 and 49), which are deleted for good.
 - **Shared hosts are respected.** Apps are closed only in the current Windows session, so other users on a Citrix/RDS server keep working.
 - **Preview first.** Run any repair script with `-WhatIf` to see what it would do.
 
@@ -279,14 +279,15 @@ It only reads information. It doesn't scan, update definitions or remove threats
 <details>
 <summary><b>🖥️ Turn antivirus and firewall back on (option 55)</b></summary>
 
-If you don't know why protection is off, tell the security team first: malware can turn it off. The option shows the current state, then offers two repairs. Both need an elevated PowerShell.
+If you don't know why protection is off, tell the security team first: malware can turn it off. The option shows the current state, then offers repairs. They need an elevated PowerShell.
 
 - **T, turn on:** turns on Defender's real-time protection and Windows Firewall where they are off. Firewall rules and Defender exclusions are kept. If another antivirus or firewall is active, Windows' own is left alone.
+- **P, remove the policy:** offered only when policy settings turn protection off and no organization manages the PC. It removes just those settings, including the copy that `gpedit.msc` keeps, then does the same as **T**. The old settings are saved next to the report.
 - **D, reset the firewall to defaults:** removes every custom rule, so try **T** first. The old settings are saved next to the report, and the report shows the command that restores them. It won't run on Windows Server, where roles depend on their rules.
 
-The report checks the result instead of assuming it worked. If Group Policy or Intune keeps protection off, change it there: the toolkit doesn't remove policies.
+The report checks the result instead of assuming it worked. If a policy keeps protection off, it names the exact setting. On a PC that is joined to a domain or Microsoft Entra, enrolled in Intune, or managed by Configuration Manager or Defender for Endpoint, change the policy there. The toolkit won't remove it, because it's probably deliberate and would come back.
 
-Over Remote Desktop, **T** stops if no built-in Remote Desktop rule is on, and **D** doesn't run, because either could end your session. Other remote-control tools aren't detected, so check that theirs is allowed first.
+Over Remote Desktop, **T** and **P** won't turn on the firewall unless a built-in Remote Desktop rule is on, and **D** doesn't run, because either could end your session. Other remote-control tools aren't detected, so check that theirs is allowed first.
 
 </details>
 

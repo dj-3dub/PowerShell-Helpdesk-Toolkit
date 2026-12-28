@@ -7,11 +7,13 @@
     -Repair TurnOn turns on Defender's real-time protection and Windows Firewall where they are off.
     It keeps firewall rules and Defender exclusions, and leaves both alone while another product
     does the job.
+    -Repair RemovePolicy saves a copy of the policy settings that turn off Defender or Windows
+    Firewall, removes only those settings, then does the same as TurnOn. It doesn't run on a PC that
+    an organization manages.
     -Repair FirewallDefaults saves the firewall settings to a file, then puts Windows Firewall back
     to its defaults. Custom rules are removed. It doesn't run on Windows Server or over Remote Desktop.
 
-    Settings from Group Policy or Intune win over both. The tool checks the result, reports what is
-    still off, and doesn't remove policies.
+    Policy settings win over the user's own. The tool checks the result and reports what is still off.
 .EXAMPLE
     .\Repair-Security.ps1 -TicketId INC123
 .EXAMPLE
@@ -20,7 +22,7 @@
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [ValidatePattern('\A[A-Za-z0-9_-]{1,64}\z')][string]$TicketId,
-    [ValidateSet('TurnOn', 'FirewallDefaults')][string]$Repair
+    [ValidateSet('TurnOn', 'RemovePolicy', 'FirewallDefaults')][string]$Repair
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -30,7 +32,7 @@ $findings = [Collections.Generic.List[string]]::new()
 $skipped = [Collections.Generic.List[string]]::new()
 $details = [Collections.Generic.List[string]]::new()
 $action = 'RepairSecurity'
-$defenderPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender'
+$script:policyRemoved = $false
 
 function Test-WindowsServer { (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop).ProductType -ne 1 }
 function Get-OtherProduct([string]$ClassName) {
@@ -43,19 +45,19 @@ function Get-OtherProduct([string]$ClassName) {
 function Test-DefenderOn($Status) {
     $Status.AntivirusEnabled -and $Status.RealTimeProtectionEnabled -and "$($Status.AMRunningMode)" -notmatch 'Passive|Not running'
 }
-function Test-DefenderPolicyOff {
-    (Get-HelpdeskRegistryValue $defenderPolicy 'DisableAntiSpyware') -eq 1 -or
-    (Get-HelpdeskRegistryValue "$defenderPolicy\Real-Time Protection" 'DisableRealtimeMonitoring') -eq 1
+function Format-Policy($Policy) { @($Policy | ForEach-Object { "$(($_.Key -split '\\')[-1])\$($_.Name)" }) -join ', ' }
+function Get-PolicyAdvice {
+    $manager = Get-HelpdeskPCManager
+    if ($manager) { "This PC is $manager, so ask whoever manages it to change the policy." } else { 'No organization manages this PC, so choose P in option 55 to remove them.' }
 }
 function Get-FirewallState {
     $inUse = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { "$($_.NetworkCategory)" -replace '^DomainAuthenticated$', 'Domain' })
-    # Older policies call the private profile "Standard".
-    $keys = @{ Domain = @('DomainProfile'); Private = @('PrivateProfile', 'StandardProfile'); Public = @('PublicProfile') }
+    $policy = @(Get-HelpdeskProtectionPolicy)
     # ActiveStore is what applies now, after Group Policy.
     foreach ($item in @(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop)) {
         [pscustomobject]@{
             Name = "$($item.Name)"; On = "$($item.Enabled)" -eq 'True'; Open = "$($item.DefaultInboundAction)" -eq 'Allow'; InUse = $item.Name -in $inUse
-            PolicyOff = [bool]@($keys["$($item.Name)"] | Where-Object { $_ -and (Get-HelpdeskRegistryValue "HKLM:\SOFTWARE\Policies\Microsoft\WindowsFirewall\$_" 'EnableFirewall') -eq 0 }).Count
+            PolicyOff = $item.Name -in @($policy | ForEach-Object { $_.Area })
         }
     }
 }
@@ -104,7 +106,9 @@ function Enable-Defender {
         $findings.Add('Microsoft Defender is now on. Update its definitions and run a quick scan from Windows Security, because nothing was being checked while it was off.')
         return
     }
-    if (Test-DefenderPolicyOff) { throw 'Defender is still off, because Group Policy or a registry policy turns it off. Change the policy, or ask whoever manages this PC. The toolkit does not remove policies.' }
+    $policy = @(Get-HelpdeskProtectionPolicy | Where-Object Area -EQ 'Defender')
+    if ($policy.Count) { throw "Defender is still off, because policy settings turn it off: $(Format-Policy $policy). $(Get-PolicyAdvice)" }
+    if ($script:policyRemoved) { throw 'The policy settings were removed, but Defender is still off. Restart the PC, then run option 55 again and choose T.' }
     throw "Defender is still off.$(if ($problem) { " Windows said: $($problem.TrimEnd('.'))." }) Restart the PC, then try Windows Security > Virus & threat protection > Manage settings."
 }
 
@@ -133,9 +137,84 @@ function Enable-Firewall {
     }
     $still = @($after | Where-Object { -not $_.On })
     if ($still.Count) {
-        $reason = if (@($still | Where-Object PolicyOff).Count) { 'Group Policy turns it off. Change the policy, or ask whoever manages this PC.' } else { 'A policy may be turning it off. Ask whoever manages this PC.' }
+        $policy = @(Get-HelpdeskProtectionPolicy | Where-Object { $_.Area -in @($still | ForEach-Object { $_.Name }) })
+        $reason = if ($policy.Count) { "Policy settings turn it off: $(Format-Policy $policy). $(Get-PolicyAdvice)" } elseif ($script:policyRemoved) { 'The policy settings were removed, so restart the PC, then run option 55 again and choose T.' } else { 'A policy may be turning it off. Ask whoever manages this PC.' }
         throw "Windows Firewall is still off for $(@($still | ForEach-Object { $_.Name }) -join ', ') networks. $reason"
     }
+}
+
+function Edit-PolicyFile([byte[]]$Bytes, [string[]]$Remove) {
+    # Returns a Registry.pol file without the named "key;value" entries. The layout is documented in
+    # [MS-GPREG]: an 8-byte header, then [key;value;type;size;data] entries in UTF-16. Everything else
+    # is copied as it is. Any surprise stops the edit.
+    try {
+        if ([BitConverter]::ToUInt32($Bytes, 0) -ne 0x67655250 -or [BitConverter]::ToUInt32($Bytes, 4) -ne 1) { throw 'wrong header' }
+        $kept = [IO.MemoryStream]::new()
+        $kept.Write($Bytes, 0, 8)
+        $at = 8
+        while ($at -lt $Bytes.Length) {
+            $begin = $at
+            if ([BitConverter]::ToChar($Bytes, $at) -ne '[') { throw "no entry at byte $at" }
+            $at += 2
+            $names = foreach ($part in 'key', 'value') {
+                $text = [Text.StringBuilder]::new()
+                while (($char = [BitConverter]::ToChar($Bytes, $at)) -ne [char]0) { $null = $text.Append($char); $at += 2 }
+                $at += 2
+                if ([BitConverter]::ToChar($Bytes, $at) -ne ';') { throw "no end of $part at byte $at" }
+                $at += 2
+                $text.ToString()
+            }
+            # Type and size are 4 bytes each, and each is followed by a separator.
+            $size = [BitConverter]::ToUInt32($Bytes, $at + 6)
+            if ([BitConverter]::ToChar($Bytes, $at + 4) -ne ';' -or [BitConverter]::ToChar($Bytes, $at + 10) -ne ';') { throw "no type or size at byte $at" }
+            $at += 12 + $size
+            if ([BitConverter]::ToChar($Bytes, $at) -ne ']') { throw "no end of entry at byte $at" }
+            $at += 2
+            if (($names -join ';') -notin $Remove) { $kept.Write($Bytes, $begin, $at - $begin) }
+        }
+        , $kept.ToArray()
+    } catch { throw "The local Group Policy file has a layout this tool does not recognize ($($_.Exception.Message)), so no policy was removed. Use gpedit.msc instead." }
+}
+
+function Remove-ProtectionPolicy {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param()
+    $policy = @(Get-HelpdeskProtectionPolicy)
+    # Another product may have set these on purpose.
+    if ($policy.Count -and @(Get-OtherProduct 'AntiVirusProduct').Count) { $policy = @($policy | Where-Object Area -NE 'Defender') }
+    if ($policy.Count -and @(Get-OtherProduct 'FirewallProduct').Count) { $policy = @($policy | Where-Object Area -EQ 'Defender') }
+    if (-not $policy.Count) { $findings.Add('There is no policy setting to remove.'); return }
+    $manager = Get-HelpdeskPCManager
+    if ($manager) { throw "No policy was removed, because this PC is $manager. Ask whoever manages it to change the policy." }
+    # Without its policy, the firewall can come on at once.
+    if (@($policy | Where-Object Area -NE 'Defender').Count -and (Test-HelpdeskRemoteSession) -and -not (Test-RemoteDesktopAllowed @(Get-FirewallState))) {
+        throw 'No policy was removed, because the firewall would probably end this Remote Desktop session. Run this at the PC itself.'
+    }
+    if (-not $PSCmdlet.ShouldProcess((Format-Policy $policy), 'Save a copy, then remove policy settings')) { $findings.Add('Policy settings: nothing was changed.'); return }
+
+    $backup = Join-Path (Get-HelpdeskLogDirectory) ('PolicyBackup_{0}_{1}{2}' -f [Environment]::MachineName, (Get-Date -Format 'yyyyMMdd-HHmmss'), $(if ($TicketId) { "_$TicketId" }))
+    $null = New-Item -Path $backup -ItemType Directory -Force
+    foreach ($key in $policy | ForEach-Object { ($_.Key -split '\\')[0..3] -join '\' } | Select-Object -Unique) {
+        $file = Join-Path $backup "$(($key -split '\\')[-1] -replace ' ').reg"
+        $global:LASTEXITCODE = 0
+        $output = Invoke-HelpdeskCommand reg.exe 'export', "HKLM\$key", $file, '/y'
+        if ($global:LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $file)) { throw "No policy was removed, because the settings could not be saved first. $(($output -join ' ').Trim())" }
+    }
+    # Settings made in gpedit.msc are also kept in this file. Windows would apply them again from it.
+    $local = Join-Path $env:SystemRoot 'System32\GroupPolicy\Machine\Registry.pol'
+    if (Test-Path -LiteralPath $local) {
+        Copy-Item -LiteralPath $local -Destination $backup -ErrorAction Stop
+        $old = [IO.File]::ReadAllBytes($local)
+        $new = Edit-PolicyFile $old @($policy | ForEach-Object { "$($_.Key);$($_.Name)" })
+        if ($new.Length -ne $old.Length) { [IO.File]::WriteAllBytes($local, $new) }
+    }
+    $findings.Add("The old policy settings were saved in $backup. To undo this, open the .reg files there$(if (Test-Path -LiteralPath $local) { ", and copy Registry.pol back to $(Split-Path $local -Parent)" }).")
+    foreach ($item in $policy) { Remove-ItemProperty -LiteralPath "HKLM:\$($item.Key)" -Name $item.Name -ErrorAction Stop }
+    $left = @(Get-HelpdeskProtectionPolicy | Where-Object { "$($_.Key);$($_.Name)" -in @($policy | ForEach-Object { "$($_.Key);$($_.Name)" }) })
+    if ($left.Count) { throw "Policy settings came back after they were removed: $(Format-Policy $left). Something on this PC is applying them." }
+    $script:policyRemoved = $true
+    Write-AuditLog -Severity INFO -Action $action -Message "Removed policy settings that turned off protection: $(Format-Policy $policy). Previous settings: $backup"
+    $findings.Add("Removed policy settings: $(Format-Policy $policy). If they come back after a restart, a script or another app is applying them.")
 }
 
 function Reset-Firewall {
@@ -179,9 +258,18 @@ function Add-Status {
             $details.Add("  Mode: $($status.AMRunningMode)")
             $details.Add("  Tamper protection: $(if ($status.IsTamperProtected) { 'on' } else { 'off' })")
         } catch { $details.Add("  Not running, or not installed: $($_.Exception.Message)") }
-        if (Test-DefenderPolicyOff) { $details.Add('  A policy on this PC turns Defender off') }
         if (-not $Repair -and -not $on -and -not $other.Count) { $findings.Add("Microsoft Defender isn't protecting this PC, and no other antivirus was found$(if (Test-WindowsServer) { '. Windows Server does not list other antivirus, so check the installed apps' }).") }
     } catch { $skipped.Add("Antivirus: $($_.Exception.Message)") }
+
+    try {
+        $policy = @(Get-HelpdeskProtectionPolicy)
+        if ($policy.Count) {
+            if (-not $Repair) { $findings.Add("Policy settings turn off protection: $(Format-Policy $policy). $(Get-PolicyAdvice)") }
+            $details.Add('')
+            $details.Add('Policy settings that turn off protection')
+            foreach ($item in $policy) { $details.Add("  HKLM\$($item.Key)\$($item.Name) = $($item.Value)") }
+        }
+    } catch { $skipped.Add("Policy settings: $($_.Exception.Message)") }
 
     $details.Add('')
     $details.Add('Windows Firewall')
@@ -205,6 +293,7 @@ try {
         if (-not (Test-HelpdeskElevated)) { throw 'This needs an elevated PowerShell. Open PowerShell as administrator and try again.' }
         if ($Repair -eq 'FirewallDefaults') { Reset-Firewall }
         else {
+            if ($Repair -eq 'RemovePolicy') { Remove-ProtectionPolicy }
             # One part failing must not leave the other one off.
             $failed = @(foreach ($part in 'Enable-Firewall', 'Enable-Defender') {
                 try { & $part } catch { $_.Exception.Message }

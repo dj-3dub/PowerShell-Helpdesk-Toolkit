@@ -59,6 +59,46 @@ function Get-HelpdeskSecurityProduct([string]$ClassName) {
     }
 }
 
+function Get-HelpdeskProtectionPolicy {
+    # Policy settings on this PC that turn off Microsoft Defender, part of it, or Windows Firewall.
+    $defender = 'SOFTWARE\Policies\Microsoft\Windows Defender'
+    $firewall = 'SOFTWARE\Policies\Microsoft\WindowsFirewall'
+    foreach ($item in @(
+        @{ Area = 'Defender'; Key = $defender; Off = 1; Names = @('DisableAntiSpyware', 'DisableAntiVirus') }
+        @{ Area = 'Defender'; Key = "$defender\Real-Time Protection"; Off = 1; Names = @('DisableRealtimeMonitoring', 'DisableBehaviorMonitoring', 'DisableOnAccessProtection', 'DisableIOAVProtection', 'DisableScriptScanning') }
+        @{ Area = 'Domain'; Key = "$firewall\DomainProfile"; Off = 0; Names = @('EnableFirewall') }
+        @{ Area = 'Private'; Key = "$firewall\PrivateProfile"; Off = 0; Names = @('EnableFirewall') }
+        # Older policies call the private profile "Standard".
+        @{ Area = 'Private'; Key = "$firewall\StandardProfile"; Off = 0; Names = @('EnableFirewall') }
+        @{ Area = 'Public'; Key = "$firewall\PublicProfile"; Off = 0; Names = @('EnableFirewall') }
+    )) {
+        foreach ($name in $item.Names) {
+            $value = Get-HelpdeskRegistryValue "HKLM:\$($item.Key)" $name
+            if ($null -ne $value -and $value -eq $item.Off) { [pscustomobject]@{ Area = $item.Area; Key = $item.Key; Name = $name; Value = $value } }
+        }
+    }
+}
+
+function Get-HelpdeskPCManager {
+    # Says how an organization manages this PC, or returns nothing if it doesn't. A check that
+    # fails counts as managed, so nobody removes a policy because of a guess.
+    try {
+        $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        if ($computer.PartOfDomain) { return "joined to the domain $($computer.Domain)" }
+        $join = @(Invoke-HelpdeskCommand dsregcmd.exe '/status')
+        if (-not ($join -match '^\s*AzureAdJoined\s*:\s*(YES|NO)\s*$')) { throw 'dsregcmd did not report the join state.' }
+        if ($join -match '^\s*(AzureAdJoined|EnterpriseJoined)\s*:\s*YES\s*$') { return 'joined to Microsoft Entra' }
+        $enrollments = 'HKLM:\SOFTWARE\Microsoft\Enrollments'
+        foreach ($key in @(Get-HelpdeskRegistrySubkey $enrollments)) {
+            if ((Get-HelpdeskRegistryValue "$enrollments\$key" 'ProviderID') -eq 'MS DM Server' -or (Get-HelpdeskRegistryValue "$enrollments\$key" 'DiscoveryServiceFullURL')) { return 'enrolled in Intune or another device management service' }
+        }
+        if ((Get-HelpdeskRegistryValue 'HKLM:\SOFTWARE\Microsoft\Windows Advanced Threat Protection\Status' 'OnboardingState') -eq 1) { return 'connected to Microsoft Defender for Endpoint' }
+        if (Get-Service -Name CcmExec -ErrorAction SilentlyContinue) { return 'managed by Configuration Manager' }
+    } catch {
+        return "possibly managed: this could not be checked ($($_.Exception.Message))"
+    }
+}
+
 function Test-HelpdeskElevated {
     try {
         $principal = [System.Security.Principal.WindowsPrincipal][System.Security.Principal.WindowsIdentity]::GetCurrent()

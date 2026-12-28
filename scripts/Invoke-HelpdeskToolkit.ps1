@@ -844,10 +844,20 @@ function Invoke-RepairSecurity {
     }
     Write-Host "If you don't know why protection is off, tell the security team first. Malware can turn it off." -ForegroundColor Yellow
     Write-Host "T = turn on Microsoft Defender and Windows Firewall where they are off (keeps firewall rules)"
+    # Removing a policy is only offered where no organization is likely to have set it.
+    $policy = @(Get-HelpdeskProtectionPolicy).Count -gt 0 -and -not (Get-HelpdeskPCManager)
+    if ($policy) { Write-Host "P = remove the policy settings that turn protection off, then do the same as T" }
     Write-Host "D = reset Windows Firewall to its defaults (removes custom rules)"
-    $answer = "$(Read-Host 'Repair now? (T, D or N, default N)')".Trim()
+    $answer = "$(Read-Host "Repair now? ($(if ($policy) { 'T, P, D' } else { 'T, D' }) or N, default N)")".Trim()
     if ($answer -eq 'T') {
         & $script @params -Repair TurnOn
+    } elseif ($answer -eq 'P' -and $policy) {
+        Write-Host "Only the settings listed in the report will be removed, and a copy is saved first. Someone may have set them on purpose." -ForegroundColor Yellow
+        $confirm = Read-Host "Continue? (Y/N, default N)"
+        if ($confirm -notmatch '^[Yy]') {
+            throw [OperationCanceledException]::new("Cancelled by operator.")
+        }
+        & $script @params -Repair RemovePolicy
     } elseif ($answer -eq 'D') {
         Write-Host "Every custom firewall rule on this PC will be removed, and remote access to it may stop. The current settings are saved first." -ForegroundColor Yellow
         $confirm = Read-Host "Continue? (Y/N, default N)"
