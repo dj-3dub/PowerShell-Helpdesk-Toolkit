@@ -22,6 +22,7 @@ Changes marked **Behaviour change** may affect scripts or habits that relied on 
 - **Option 52: antivirus and firewall status.** Shows Microsoft Defender's state, definitions, recent detections and exclusions, other antivirus, and the active firewall profiles.
 - **Option 53: Start menu, taskbar and search.** Checks their services, app packages and crashes, then offers to restart Explorer or Windows Search, or opens Indexing Options for a rebuild.
 - **Option 54: sleep, wake and shutdown.** Shows what keeps a PC awake or wakes it, the power settings that apply, charge lost while asleep, slow shutdowns, and whether Fast Startup is hiding a long uptime.
+- **Option 55: turn antivirus and firewall back on.** Turns on Microsoft Defender and Windows Firewall where they are off, and checks that it worked. Can also reset the firewall to its defaults after saving a copy.
 - **Desktop window.** `Start-HelpdeskWindow.ps1` adds tabs, search, ticket presets, light and dark themes and a report list on top of the existing menu options.
 - `Invoke-HelpdeskToolkit.ps1 -Option '14,16' -TicketId INC123` runs menu options in order without showing the menu.
 - `LICENSE` file (MIT), matching the licence stated in the README.

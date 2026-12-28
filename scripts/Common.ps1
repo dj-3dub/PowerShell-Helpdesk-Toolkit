@@ -38,6 +38,27 @@ function Stop-SessionProcess {
     }
 }
 
+function Test-HelpdeskRemoteSession {
+    # True over Remote Desktop, where a firewall change can cut the connection.
+    if ($env:OS -ne 'Windows_NT') { return $false }
+    Add-Type -AssemblyName System.Windows.Forms
+    [System.Windows.Forms.SystemInformation]::TerminalServerSession
+}
+
+function Get-HelpdeskSecurityProduct([string]$ClassName) {
+    # Antivirus or firewall products registered with Windows. Windows Server doesn't keep this list.
+    foreach ($product in @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName $ClassName -ErrorAction Stop)) {
+        # Microsoft doesn't document productState. These bits are the commonly used reading of it.
+        $state = [int64]$product.productState
+        [pscustomobject]@{
+            Name = "$($product.displayName)"
+            Defender = "$($product.displayName)" -match '^(Windows|Microsoft) Defender'
+            On = ($state -band 0xF000) -eq 0x1000
+            Outdated = ($state -band 0xF0) -ne 0
+        }
+    }
+}
+
 function Test-HelpdeskElevated {
     try {
         $principal = [System.Security.Principal.WindowsPrincipal][System.Security.Principal.WindowsIdentity]::GetCurrent()

@@ -832,6 +832,32 @@ function Invoke-RepairStartAndSearch {
     }
 }
 
+function Invoke-RepairSecurity {
+    $params = @{}
+    $ticket = Read-TicketId
+    if ($ticket) { $params.TicketId = $ticket.Trim() }
+    $script = Join-Path $scriptDir 'Repair-Security.ps1'
+    & $script @params
+    if (-not (Test-HelpdeskElevated)) {
+        Write-Host "To turn protection on, open PowerShell as administrator and run this option again." -ForegroundColor Yellow
+        return
+    }
+    Write-Host "If you don't know why protection is off, tell the security team first. Malware can turn it off." -ForegroundColor Yellow
+    Write-Host "T = turn on Microsoft Defender and Windows Firewall where they are off (keeps firewall rules)"
+    Write-Host "D = reset Windows Firewall to its defaults (removes custom rules)"
+    $answer = "$(Read-Host 'Repair now? (T, D or N, default N)')".Trim()
+    if ($answer -eq 'T') {
+        & $script @params -Repair TurnOn
+    } elseif ($answer -eq 'D') {
+        Write-Host "Every custom firewall rule on this PC will be removed, and remote access to it may stop. The current settings are saved first." -ForegroundColor Yellow
+        $confirm = Read-Host "Continue? (Y/N, default N)"
+        if ($confirm -notmatch '^[Yy]') {
+            throw [OperationCanceledException]::new("Cancelled by operator.")
+        }
+        & $script @params -Repair FirewallDefaults
+    }
+}
+
 function Show-Menu {
     Clear-Host
     Write-Host "==========================================" -ForegroundColor Cyan
@@ -892,6 +918,7 @@ function Show-Menu {
     Write-Host "52)  Antivirus and firewall status"
     Write-Host "53)  Start menu, taskbar and search check and repair"
     Write-Host "54)  Sleep, wake and shutdown problems"
+    Write-Host "55)  Turn antivirus and firewall back on"
     Write-Host " Q)  Quit"
     Write-Host ""
 }
@@ -951,6 +978,7 @@ $menuActions = @{
     '52' = 'Invoke-SecurityStatus'
     '53' = 'Invoke-RepairStartAndSearch'
     '54' = 'Invoke-SleepAndPower'
+    '55' = 'Invoke-RepairSecurity'
 }
 
 function Invoke-MenuOption([string]$Choice) {
@@ -970,7 +998,7 @@ function Invoke-MenuOption([string]$Choice) {
 if ($Option) {
     $choices = @($Option.Split(','))
     $unknown = @($choices | Where-Object { -not $menuActions.ContainsKey($_) })
-    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-54." }
+    if ($unknown.Count) { throw "Unknown menu option: $($unknown -join ', '). Choose from 1-55." }
     $position = 0
     foreach ($choice in $choices) {
         $position++
@@ -995,7 +1023,7 @@ do {
     if ($menuActions.ContainsKey($choice)) {
         Invoke-MenuOption $choice
     } else {
-        Write-Host "Invalid selection. Choose 1-54 or Q." -ForegroundColor Yellow
+        Write-Host "Invalid selection. Choose 1-55 or Q." -ForegroundColor Yellow
     }
     Pause
 } while ($true)
