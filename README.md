@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 53 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
+  <img src="docs/images/banner.svg" alt="PowerShell Helpdesk Toolkit: 54 options across network and VPN, identity, Microsoft 365, Windows health, devices, printing, and evidence" width="900">
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@ For when you're already in a console, or prefer the keyboard.
 
 > [!IMPORTANT]
 > **Run each option in the right session.**
-> - **System tools** (options 1, 4, 5, 11, 21, 22, 44, 45, 46, 49, 51, 52 and 53) need an **elevated** PowerShell for some or all of their work.
+> - **System tools** (options 1, 4, 5, 11, 21, 22, 44, 45, 46, 49, 51, 52, 53 and 54) need an **elevated** PowerShell for some or all of their work.
 > - **User-profile repairs** (options 2, 3, 7, 9, 12, 49) change the profile of whoever runs PowerShell. Run them in the **affected user's own session**. They stop if the toolkit cannot verify that the PowerShell account matches the signed-in desktop user (option 49 skips the user's folders instead). Options 33, 42, 47, 51 and 53 also need that session, to read the user's own settings.
 
 ## What it covers
@@ -62,7 +62,7 @@ For when you're already in a console, or prefer the keyboard.
 | 🌐 | **Network & VPN** | 4 · 10 · 14 · 16 · 22 · 29 · 35 · 37 | "VPN is up but nothing resolves", slow Wi-Fi, proxy/PAC problems, mapped drives, Citrix gateway reachability |
 | 🔐 | **Identity** | 18 · 19 · 20 · 21 · 33 | Account lockouts and their source, AD unlock and password reset, repeated Microsoft 365 sign-in prompts |
 | 📨 | **Microsoft 365 apps** | 2 · 3 · 8 · 9 · 12 · 51 | Broken Office apps, activation and add-ins, Teams cache, Outlook profile and OST rebuild, OneDrive sync, mailbox quota |
-| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 · 49 · 52 · 53 | Antivirus alerts and firewall status, a Start menu, taskbar or search that won't work, slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space and junk files, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
+| 🖥️ | **Windows health** | 5 · 7 · 11 · 13 · 23 · 25 · 27 · 38 · 39 · 40 · 41 · 45 · 46 · 47 · 49 · 52 · 53 · 54 | Antivirus alerts and firewall status, laptops that won't sleep or go flat in a bag, a Start menu, taskbar or search that won't work, slow PCs, missing desktops and files, crashes and blue screens, failed updates, low disk space and junk files, Intune and Autopilot, BitLocker, slow sign-ins, domain trust, "what changed?" |
 | 🎧 | **Devices** | 42 · 43 · 44 · 48 | Finding a serial number and the right drivers, cameras, microphones and headsets, docks and monitors, battery wear and failing drives |
 | 🖨️ | **Printing** | 1 · 31 | Stuck queues, spooler, ports and drivers |
 | 📦 | **Evidence** | 6 · 50 + log viewers | A summary to paste into the ticket, one ZIP of logs for escalation; options 15, 17 and 24–36 (even numbers) reopen past reports |
@@ -124,6 +124,7 @@ For when you're already in a console, or prefer the keyboard.
 51)  Check Microsoft Office and optionally repair it
 52)  Antivirus and firewall status
 53)  Start menu, taskbar and search check and repair
+54)  Sleep, wake and shutdown problems
  Q)  Quit
 ```
 
@@ -284,6 +285,21 @@ Run it in the affected user's own session. The report checks the services and ap
 - **R, rebuild the search index:** opens Indexing Options, where you choose **Advanced**, then **Rebuild**. A rebuild can take up to 24 hours, and Windows and Outlook searches can miss items until it finishes.
 
 The toolkit doesn't reinstall Start menu packages. If one is missing, follow [Microsoft's Start menu guide](https://learn.microsoft.com/en-us/troubleshoot/windows-client/shell-experience/troubleshoot-start-menu-errors).
+
+</details>
+
+<details>
+<summary><b>🖥️ Sleep, wake and shutdown (option 54)</b></summary>
+
+For a PC that won't sleep, wakes by itself, goes flat in a bag or shuts down slowly. Elevate for the full report, and run it while the problem is happening if you can: it only sees what is keeping the PC awake at that moment. The report covers:
+
+- **Awake now:** the apps, drivers and services asking Windows to stay awake, and why.
+- **Settings that apply:** idle sleep, the lid and power button, and wake timers, including any your organization sets by policy.
+- **What woke it:** the sleep and wake history, 7 days back by default, with timers, scheduled tasks and network adapters.
+- **Charge lost while asleep**, on PCs with Modern Standby. An elevated run also saves Windows' own sleep study next to the report.
+- **Shutdown:** what delayed it, and whether Fast Startup means Windows hasn't fully restarted for days.
+
+It only reads information. Before changing a wake setting, ask whether your organization uses Wake-on-LAN or overnight updates.
 
 </details>
 

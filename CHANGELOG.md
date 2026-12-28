@@ -21,6 +21,7 @@ Changes marked **Behaviour change** may affect scripts or habits that relied on 
 - **Option 51: check and repair Office.** Shows the Office version, update channel, activation and add-ins, then offers a Quick or Online Repair. It won't start while an Office app is open.
 - **Option 52: antivirus and firewall status.** Shows Microsoft Defender's state, definitions, recent detections and exclusions, other antivirus, and the active firewall profiles.
 - **Option 53: Start menu, taskbar and search.** Checks their services, app packages and crashes, then offers to restart Explorer or Windows Search, or opens Indexing Options for a rebuild.
+- **Option 54: sleep, wake and shutdown.** Shows what keeps a PC awake or wakes it, the power settings that apply, charge lost while asleep, slow shutdowns, and whether Fast Startup is hiding a long uptime.
 - **Desktop window.** `Start-HelpdeskWindow.ps1` adds tabs, search, ticket presets, light and dark themes and a report list on top of the existing menu options.
 - `Invoke-HelpdeskToolkit.ps1 -Option '14,16' -TicketId INC123` runs menu options in order without showing the menu.
 - `LICENSE` file (MIT), matching the licence stated in the README.
