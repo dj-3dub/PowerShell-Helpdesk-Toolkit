@@ -23,18 +23,6 @@ $findings = [Collections.Generic.List[string]]::new()
 $skipped = [Collections.Generic.List[string]]::new()
 $details = [Collections.Generic.List[string]]::new()
 
-function Get-SecurityProduct([string]$ClassName) {
-    foreach ($product in @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName $ClassName -ErrorAction Stop)) {
-        # Microsoft doesn't document productState. These bits are the commonly used reading of it.
-        $state = [int64]$product.productState
-        [pscustomobject]@{
-            Name = "$($product.displayName)"
-            Defender = "$($product.displayName)" -match '^(Windows|Microsoft) Defender'
-            On = ($state -band 0xF000) -eq 0x1000
-            Outdated = ($state -band 0xF0) -ne 0
-        }
-    }
-}
 function Format-Age($Days) {
     # Defender uses the largest possible number for "never".
     if ($null -eq $Days -or $Days -ge 65535) { 'never' } elseif ($Days -eq 0) { 'today' } else { "$Days day(s) ago" }
@@ -50,7 +38,7 @@ try {
     if ($server) {
         $details.Add('  Windows Server does not keep this list. Check for other antivirus in the list of installed apps.')
     } else {
-        $products = @(Get-SecurityProduct 'AntiVirusProduct')
+        $products = @(Get-HelpdeskSecurityProduct 'AntiVirusProduct')
         $antivirusKnown = $true
         if (-not $products.Count) { $details.Add('  None') }
         foreach ($product in $products) {
@@ -87,7 +75,7 @@ try {
     } elseif ($otherAntivirus.Count) {
         $details.Add("  Not the active antivirus, which is normal while $otherNames is on.")
     } elseif ($antivirusKnown) {
-        $findings.Add("No active antivirus was found: Defender isn't protecting this PC in real time, and no other product is on. Tell the security team before changing anything.")
+        $findings.Add("No active antivirus was found: Defender isn't protecting this PC in real time, and no other product is on. Tell the security team first, because malware can cause this. Option 55 can turn it back on.")
     } else {
         $findings.Add("Defender isn't protecting this PC in real time, and other antivirus could not be checked. Confirm which product should be protecting it.")
     }
@@ -158,7 +146,7 @@ $details.Add('')
 $details.Add('Windows Firewall')
 if ($antivirusKnown) {
     try {
-        $otherFirewall = @(Get-SecurityProduct 'FirewallProduct' | Where-Object { $_.On -and -not $_.Defender })
+        $otherFirewall = @(Get-HelpdeskSecurityProduct 'FirewallProduct' | Where-Object { $_.On -and -not $_.Defender })
         foreach ($product in $otherFirewall) { $details.Add("  Another firewall is on: $($product.Name)") }
     } catch {
         $skipped.Add("Other firewalls: $($_.Exception.Message)")
@@ -173,7 +161,7 @@ try {
         $current = $firewall.Name -in $inUse
         $details.Add("  $($firewall.Name): $(if ($on) { 'on' } else { 'off' }), unmatched incoming connections: $($firewall.DefaultInboundAction)$(if ($current) { ' (in use now)' })")
         if (-not $on -and $otherFirewall.Count) { continue }
-        if (-not $on) { $findings.Add("Windows Firewall is off for $($firewall.Name) networks$(if ($current) { ', which this PC is using now' }).") }
+        if (-not $on) { $findings.Add("Windows Firewall is off for $($firewall.Name) networks$(if ($current) { ', which this PC is using now' }). Option 55 can turn it back on.") }
         elseif ("$($firewall.DefaultInboundAction)" -eq 'Allow') { $findings.Add("Windows Firewall lets in all unmatched connections on $($firewall.Name) networks$(if ($current) { ', which this PC is using now' }).") }
     }
 } catch {

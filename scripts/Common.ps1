@@ -38,6 +38,67 @@ function Stop-SessionProcess {
     }
 }
 
+function Test-HelpdeskRemoteSession {
+    # True over Remote Desktop, where a firewall change can cut the connection.
+    if ($env:OS -ne 'Windows_NT') { return $false }
+    Add-Type -AssemblyName System.Windows.Forms
+    [System.Windows.Forms.SystemInformation]::TerminalServerSession
+}
+
+function Get-HelpdeskSecurityProduct([string]$ClassName) {
+    # Antivirus or firewall products registered with Windows. Windows Server doesn't keep this list.
+    foreach ($product in @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName $ClassName -ErrorAction Stop)) {
+        # Microsoft doesn't document productState. These bits are the commonly used reading of it.
+        $state = [int64]$product.productState
+        [pscustomobject]@{
+            Name = "$($product.displayName)"
+            Defender = "$($product.displayName)" -match '^(Windows|Microsoft) Defender'
+            On = ($state -band 0xF000) -eq 0x1000
+            Outdated = ($state -band 0xF0) -ne 0
+        }
+    }
+}
+
+function Get-HelpdeskProtectionPolicy {
+    # Policy settings on this PC that turn off Microsoft Defender, part of it, or Windows Firewall.
+    $defender = 'SOFTWARE\Policies\Microsoft\Windows Defender'
+    $firewall = 'SOFTWARE\Policies\Microsoft\WindowsFirewall'
+    foreach ($item in @(
+        @{ Area = 'Defender'; Key = $defender; Off = 1; Names = @('DisableAntiSpyware', 'DisableAntiVirus') }
+        @{ Area = 'Defender'; Key = "$defender\Real-Time Protection"; Off = 1; Names = @('DisableRealtimeMonitoring', 'DisableBehaviorMonitoring', 'DisableOnAccessProtection', 'DisableIOAVProtection', 'DisableScriptScanning') }
+        @{ Area = 'Domain'; Key = "$firewall\DomainProfile"; Off = 0; Names = @('EnableFirewall') }
+        @{ Area = 'Private'; Key = "$firewall\PrivateProfile"; Off = 0; Names = @('EnableFirewall') }
+        # Older policies call the private profile "Standard".
+        @{ Area = 'Private'; Key = "$firewall\StandardProfile"; Off = 0; Names = @('EnableFirewall') }
+        @{ Area = 'Public'; Key = "$firewall\PublicProfile"; Off = 0; Names = @('EnableFirewall') }
+    )) {
+        foreach ($name in $item.Names) {
+            $value = Get-HelpdeskRegistryValue "HKLM:\$($item.Key)" $name
+            if ($null -ne $value -and $value -eq $item.Off) { [pscustomobject]@{ Area = $item.Area; Key = $item.Key; Name = $name; Value = $value } }
+        }
+    }
+}
+
+function Get-HelpdeskPCManager {
+    # Says how an organization manages this PC, or returns nothing if it doesn't. A check that
+    # fails counts as managed, so nobody removes a policy because of a guess.
+    try {
+        $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        if ($computer.PartOfDomain) { return "joined to the domain $($computer.Domain)" }
+        $join = @(Invoke-HelpdeskCommand dsregcmd.exe '/status')
+        if (-not ($join -match '^\s*AzureAdJoined\s*:\s*(YES|NO)\s*$')) { throw 'dsregcmd did not report the join state.' }
+        if ($join -match '^\s*(AzureAdJoined|EnterpriseJoined)\s*:\s*YES\s*$') { return 'joined to Microsoft Entra' }
+        $enrollments = 'HKLM:\SOFTWARE\Microsoft\Enrollments'
+        foreach ($key in @(Get-HelpdeskRegistrySubkey $enrollments)) {
+            if ((Get-HelpdeskRegistryValue "$enrollments\$key" 'ProviderID') -eq 'MS DM Server' -or (Get-HelpdeskRegistryValue "$enrollments\$key" 'DiscoveryServiceFullURL')) { return 'enrolled in Intune or another device management service' }
+        }
+        if ((Get-HelpdeskRegistryValue 'HKLM:\SOFTWARE\Microsoft\Windows Advanced Threat Protection\Status' 'OnboardingState') -eq 1) { return 'connected to Microsoft Defender for Endpoint' }
+        if (Get-Service -Name CcmExec -ErrorAction SilentlyContinue) { return 'managed by Configuration Manager' }
+    } catch {
+        return "possibly managed: this could not be checked ($($_.Exception.Message))"
+    }
+}
+
 function Test-HelpdeskElevated {
     try {
         $principal = [System.Security.Principal.WindowsPrincipal][System.Security.Principal.WindowsIdentity]::GetCurrent()
